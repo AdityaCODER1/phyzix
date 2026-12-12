@@ -1,0 +1,562 @@
+[
+  {
+    "id": "starter-lom-pulley-01",
+    "exam": "NEET",
+    "year": 2023,
+    "shiftOrPaper": "NEET UG",
+    "chapterId": "laws-of-motion",
+    "subtopic": "Pulley & Constraint Relations",
+    "format": "mcq",
+    "difficulty": "medium",
+    "focusTags": ["application", "diagram_graph"],
+    "stemMarkdown": "A block of mass $m_1 = 4\\text{ kg}$ lies on a smooth inclined plane making an angle $\\theta = 30^\\circ$ with the horizontal. It is connected by a light inextensible string passing over a frictionless pulley at the top of the incline to a vertically hanging block of mass $m_2 = 6\\text{ kg}$ (see figure). Taking $g = 10\\text{ m/s}^2$, find the tension $T$ in the string when the system is released from rest.",
+    "options": [
+      { "key": "A", "markdown": "$24\\text{ N}$" },
+      { "key": "B", "markdown": "$30\\text{ N}$" },
+      { "key": "C", "markdown": "$36\\text{ N}$" },
+      { "key": "D", "markdown": "$40\\text{ N}$" }
+    ],
+    "correctOption": "C",
+    "questionDiagrams": [
+      {
+        "id": "diag-lom-pulley-01",
+        "source": "inline_svg",
+        "caption": "Smooth 30° wedge with m1 = 4 kg connected over ideal pulley to hanging mass m2 = 6 kg.",
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 220\"><rect width=\"360\" height=\"220\" fill=\"#111318\" rx=\"10\"/><line x1=\"24\" y1=\"190\" x2=\"336\" y2=\"190\" stroke=\"#52525B\" stroke-width=\"2\"/><polygon points=\"46,190 250,190 250,72\" fill=\"#1E222B\" stroke=\"#A1A1AA\" stroke-width=\"2\"/><path d=\"M 86 190 A 40 40 0 0 0 80 170\" fill=\"none\" stroke=\"#64D2FF\" stroke-width=\"1.6\"/><text x=\"94\" y=\"182\" fill=\"#64D2FF\" font-size=\"12\" font-family=\"sans-serif\">30°</text><g transform=\"translate(148,131) rotate(-30)\"><rect x=\"-24\" y=\"-22\" width=\"48\" height=\"24\" rx=\"4\" fill=\"#272B36\" stroke=\"#F5F5F7\" stroke-width=\"2\"/><text x=\"0\" y=\"-6\" text-anchor=\"middle\" fill=\"#F5F5F7\" font-size=\"12\" font-family=\"sans-serif\">m₁ = 4 kg</text></g><circle cx=\"256\" cy=\"66\" r=\"12\" fill=\"#272B36\" stroke=\"#0A84FF\" stroke-width=\"2\"/><circle cx=\"256\" cy=\"66\" r=\"3\" fill=\"#0A84FF\"/><line x1=\"169\" y1=\"114\" x2=\"249\" y2=\"58\" stroke=\"#FF9F0A\" stroke-width=\"2.2\"/><line x1=\"268\" y1=\"66\" x2=\"268\" y2=\"126\" stroke=\"#FF9F0A\" stroke-width=\"2.2\"/><rect x=\"244\" y=\"126\" width=\"48\" height=\"36\" rx=\"4\" fill=\"#272B36\" stroke=\"#F5F5F7\" stroke-width=\"2\"/><text x=\"268\" y=\"148\" text-anchor=\"middle\" fill=\"#F5F5F7\" font-size=\"12\" font-family=\"sans-serif\">m₂ = 6 kg</text><text x=\"215\" y=\"76\" fill=\"#FF9F0A\" font-size=\"12\" font-family=\"sans-serif\">T</text><text x=\"277\" y=\"100\" fill=\"#FF9F0A\" font-size=\"12\" font-family=\"sans-serif\">T</text></svg>"
+      }
+    ],
+    "officialHint": "Compute common acceleration a = (m2 g - m1 g sin 30°) / (m1 + m2), then substitute into T = m2(g - a).",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "sourcePack": "starter-pyqs"
+  },
+  {
+    "id": "starter-lom-friction-02",
+    "exam": "JEE_MAIN",
+    "year": 2024,
+    "shiftOrPaper": "Jan Shift 1",
+    "chapterId": "laws-of-motion",
+    "subtopic": "Friction & Inclined Planes",
+    "format": "mcq",
+    "difficulty": "medium",
+    "focusTags": ["application", "diagram_graph"],
+    "stemMarkdown": "A block of mass $m = 2\\text{ kg}$ is released from rest on a rough inclined plane of inclination $\\theta = 37^\\circ$ ($\\sin 37^\\circ = \\frac{3}{5}, \\cos 37^\\circ = \\frac{4}{5}$). If the coefficient of kinetic friction between the block and the plane is $\\mu_k = 0.25$ and $g = 10\\text{ m/s}^2$, the downward acceleration of the block along the incline is:",
+    "options": [
+      { "key": "A", "markdown": "$2.0\\text{ m/s}^2$" },
+      { "key": "B", "markdown": "$4.0\\text{ m/s}^2$" },
+      { "key": "C", "markdown": "$6.0\\text{ m/s}^2$" },
+      { "key": "D", "markdown": "$8.0\\text{ m/s}^2$" }
+    ],
+    "correctOption": "B",
+    "questionDiagrams": [
+      {
+        "id": "diag-lom-friction-02",
+        "source": "inline_svg",
+        "caption": "2 kg block sliding down a rough 37° incline with kinetic friction coefficient μk = 0.25.",
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 210\"><rect width=\"360\" height=\"210\" fill=\"#111318\" rx=\"10\"/><polygon points=\"42,182 312,182 312,48\" fill=\"#1C2029\" stroke=\"#A1A1AA\" stroke-width=\"2\"/><path d=\"M 92 182 A 50 50 0 0 0 85 160\" fill=\"none\" stroke=\"#64D2FF\" stroke-width=\"1.6\"/><text x=\"102\" y=\"174\" fill=\"#64D2FF\" font-size=\"12\" font-family=\"sans-serif\">37°</text><g transform=\"translate(192,107) rotate(-26.5)\"><rect x=\"-26\" y=\"-26\" width=\"52\" height=\"26\" rx=\"4\" fill=\"#272B36\" stroke=\"#F5F5F7\" stroke-width=\"2\"/><text x=\"0\" y=\"-9\" text-anchor=\"middle\" fill=\"#F5F5F7\" font-size=\"12\" font-family=\"sans-serif\">2 kg</text><line x1=\"-26\" y1=\"-13\" x2=\"-72\" y2=\"-13\" stroke=\"#30D158\" stroke-width=\"2.2\"/><polygon points=\"-72,-13 -63,-18 -63,-8\" fill=\"#30D158\"/><text x=\"-58\" y=\"-22\" fill=\"#30D158\" font-size=\"11\" font-family=\"sans-serif\">a</text><line x1=\"26\" y1=\"-4\" x2=\"66\" y2=\"-4\" stroke=\"#FF9F0A\" stroke-width=\"2.2\"/><polygon points=\"66,-4 57,-9 57,1\" fill=\"#FF9F0A\"/><text x=\"46\" y=\"-14\" fill=\"#FF9F0A\" font-size=\"11\" font-family=\"sans-serif\">fₖ</text></g><text x=\"185\" y=\"166\" fill=\"#A1A1AA\" font-size=\"12\" font-family=\"sans-serif\">Rough Surface (μₖ = 0.25)</text></svg>"
+      }
+    ],
+    "officialHint": "Use a = g(sin θ - μk cos θ) along the incline.",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "sourcePack": "starter-pyqs"
+  },
+  {
+    "id": "starter-lom-banking-03",
+    "exam": "NEET",
+    "year": 2022,
+    "shiftOrPaper": "NEET UG",
+    "chapterId": "laws-of-motion",
+    "subtopic": "Circular Dynamics & Banking",
+    "format": "mcq",
+    "difficulty": "easy",
+    "focusTags": ["concept", "calculation"],
+    "stemMarkdown": "A circular curved highway of radius $R = 90\\text{ m}$ is banked so that a car moving at an optimum speed of $v = 30\\text{ m/s}$ experiences zero lateral friction from the tyres. Taking $g = 10\\text{ m/s}^2$, the angle of banking $\\theta$ is:",
+    "options": [
+      { "key": "A", "markdown": "$30^\\circ$" },
+      { "key": "B", "markdown": "$45^\\circ$" },
+      { "key": "C", "markdown": "$60^\\circ$" },
+      { "key": "D", "markdown": "$37^\\circ$" }
+    ],
+    "correctOption": "B",
+    "officialHint": "For zero friction, tan θ = v² / (Rg).",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "sourcePack": "starter-pyqs"
+  },
+  {
+    "id": "starter-lom-pseudo-04",
+    "exam": "JEE_MAIN",
+    "year": 2023,
+    "shiftOrPaper": "Apr Shift 2",
+    "chapterId": "laws-of-motion",
+    "subtopic": "Pseudo Forces & Non-Inertial Frames",
+    "format": "numerical",
+    "difficulty": "easy",
+    "focusTags": ["concept", "calculation"],
+    "stemMarkdown": "A block of mass $5\\text{ kg}$ is suspended from a calibrated spring balance attached to the ceiling of an elevator moving upwards with a constant acceleration of $a = 2\\text{ m/s}^2$. Taking $g = 10\\text{ m/s}^2$, find the reading of the spring balance in newtons ($\\text{N}$).",
+    "numericalAnswer": {
+      "value": 60,
+      "tolerance": 0.1,
+      "unit": "N"
+    },
+    "officialHint": "In the lift frame, pseudo force ma acts downward, so T = m(g + a).",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "sourcePack": "starter-pyqs"
+  },
+  {
+    "id": "starter-kin1d-vt-05",
+    "exam": "JEE_MAIN",
+    "year": 2024,
+    "shiftOrPaper": "Apr Shift 1",
+    "chapterId": "motion-straight-line",
+    "subtopic": "Position, Velocity & Acceleration Graphs",
+    "format": "mcq",
+    "difficulty": "easy",
+    "focusTags": ["diagram_graph", "calculation"],
+    "stemMarkdown": "The velocity–time ($v$–$t$) graph of a particle moving along the $x$-axis is shown below. The particle accelerates uniformly from $0$ to $20\\text{ m/s}$ in $4\\text{ s}$, maintains constant speed for $6\\text{ s}$, and decelerates uniformly to rest in the next $2\\text{ s}$. What is the total displacement of the particle over the $12\\text{ s}$ journey?",
+    "options": [
+      { "key": "A", "markdown": "$120\\text{ m}$" },
+      { "key": "B", "markdown": "$160\\text{ m}$" },
+      { "key": "C", "markdown": "$180\\text{ m}$" },
+      { "key": "D", "markdown": "$240\\text{ m}$" }
+    ],
+    "correctOption": "C",
+    "questionDiagrams": [
+      {
+        "id": "diag-kin1d-vt-05",
+        "source": "inline_svg",
+        "caption": "Trapezoidal v-t graph peaking at v = 20 m/s between t = 4 s and t = 10 s, returning to zero at t = 12 s.",
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 210\"><rect width=\"360\" height=\"210\" fill=\"#111318\" rx=\"10\"/><line x1=\"46\" y1=\"174\" x2=\"332\" y2=\"174\" stroke=\"#A1A1AA\" stroke-width=\"1.8\"/><line x1=\"46\" y1=\"174\" x2=\"46\" y2=\"24\" stroke=\"#A1A1AA\" stroke-width=\"1.8\"/><polygon points=\"46,174 126,64 246,64 286,174\" fill=\"rgba(10,132,255,0.16)\" stroke=\"#0A84FF\" stroke-width=\"2.4\"/><line x1=\"46\" y1=\"64\" x2=\"126\" y2=\"64\" stroke=\"#52525B\" stroke-dasharray=\"4 4\"/><line x1=\"126\" y1=\"64\" x2=\"126\" y2=\"174\" stroke=\"#52525B\" stroke-dasharray=\"4 4\"/><line x1=\"246\" y1=\"64\" x2=\"246\" y2=\"174\" stroke=\"#52525B\" stroke-dasharray=\"4 4\"/><text x=\"16\" y=\"68\" fill=\"#F5F5F7\" font-size=\"11\" font-family=\"sans-serif\">20</text><text x=\"14\" y=\"34\" fill=\"#64D2FF\" font-size=\"11\" font-family=\"sans-serif\">v(m/s)</text><text x=\"316\" y=\"192\" fill=\"#64D2FF\" font-size=\"11\" font-family=\"sans-serif\">t(s)</text><text x=\"42\" y=\"192\" fill=\"#A1A1AA\" font-size=\"11\" font-family=\"sans-serif\">0</text><text x=\"122\" y=\"192\" fill=\"#F5F5F7\" font-size=\"11\" font-family=\"sans-serif\">4</text><text x=\"240\" y=\"192\" fill=\"#F5F5F7\" font-size=\"11\" font-family=\"sans-serif\">10</text><text x=\"280\" y=\"192\" fill=\"#F5F5F7\" font-size=\"11\" font-family=\"sans-serif\">12</text></svg>"
+      }
+    ],
+    "officialHint": "Displacement equals the area of the trapezoid under the v-t graph.",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "sourcePack": "starter-pyqs"
+  },
+  {
+    "id": "starter-kin1d-calc-06",
+    "exam": "NEET",
+    "year": 2021,
+    "shiftOrPaper": "NEET UG",
+    "chapterId": "motion-straight-line",
+    "subtopic": "Calculus-Based Non-Uniform Kinematics",
+    "format": "mcq",
+    "difficulty": "easy",
+    "focusTags": ["calculation", "concept"],
+    "stemMarkdown": "The position of a particle moving along the $x$-axis varies with time $t$ (in seconds) according to $$x(t) = 3t^2 - 6t + 4$$ where $x$ is in metres. Find the position of the particle at the instant its instantaneous velocity becomes zero.",
+    "options": [
+      { "key": "A", "markdown": "$1\\text{ m}$" },
+      { "key": "B", "markdown": "$2\\text{ m}$" },
+      { "key": "C", "markdown": "$4\\text{ m}$" },
+      { "key": "D", "markdown": "$0\\text{ m}$" }
+    ],
+    "correctOption": "A",
+    "officialHint": "Set v = dx/dt = 6t - 6 = 0 to find t = 1 s, then evaluate x(1).",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "sourcePack": "starter-pyqs"
+  },
+  {
+    "id": "starter-kin2d-proj-07",
+    "exam": "JEE_MAIN",
+    "year": 2023,
+    "shiftOrPaper": "Jan Shift 2",
+    "chapterId": "motion-plane",
+    "subtopic": "Ground-to-Ground & Inclined Projectiles",
+    "format": "mcq",
+    "difficulty": "medium",
+    "focusTags": ["formula_trap", "calculation"],
+    "stemMarkdown": "A projectile is fired from level ground with initial speed $u$ at an angle $\\theta$ above the horizontal. If its horizontal range $R$ is equal to $4\\sqrt{3}$ times its maximum height $H$, then the launch angle $\\theta$ is:",
+    "options": [
+      { "key": "A", "markdown": "$30^\\circ$" },
+      { "key": "B", "markdown": "$45^\\circ$" },
+      { "key": "C", "markdown": "$60^\\circ$" },
+      { "key": "D", "markdown": "$75^\\circ$" }
+    ],
+    "correctOption": "A",
+    "officialHint": "Use the identity R tan θ = 4H.",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "sourcePack": "starter-pyqs"
+  },
+  {
+    "id": "starter-wep-vcm-08",
+    "exam": "NEET",
+    "year": 2024,
+    "shiftOrPaper": "NEET UG",
+    "chapterId": "work-energy-power",
+    "subtopic": "Vertical Circular Motion",
+    "format": "mcq",
+    "difficulty": "medium",
+    "focusTags": ["concept", "formula_trap"],
+    "stemMarkdown": "A bob of mass $m$ tied to a light inextensible string of length $L$ is given the minimum horizontal speed at the lowest point required to just complete a full vertical circle. What is the tension in the string at the lowest point?",
+    "options": [
+      { "key": "A", "markdown": "$3mg$" },
+      { "key": "B", "markdown": "$5mg$" },
+      { "key": "C", "markdown": "$6mg$" },
+      { "key": "D", "markdown": "$7mg$" }
+    ],
+    "correctOption": "C",
+    "officialHint": "At the lowest point, v² = 5gL and T - mg = mv² / L.",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "sourcePack": "starter-pyqs"
+  },
+  {
+    "id": "starter-rot-rolling-09",
+    "exam": "NEET",
+    "year": 2023,
+    "shiftOrPaper": "NEET UG",
+    "chapterId": "rotational-motion",
+    "subtopic": "Pure Rolling on Horizontal & Inclined Planes",
+    "format": "mcq",
+    "difficulty": "medium",
+    "focusTags": ["application", "formula_trap"],
+    "stemMarkdown": "A uniform solid sphere rolls without slipping down an inclined plane making an angle $\\theta = 30^\\circ$ with the horizontal. What is the linear acceleration of its centre of mass down the incline?",
+    "options": [
+      { "key": "A", "markdown": "$\\dfrac{g}{2}$" },
+      { "key": "B", "markdown": "$\\dfrac{5g}{14}$" },
+      { "key": "C", "markdown": "$\\dfrac{g}{3}$" },
+      { "key": "D", "markdown": "$\\dfrac{5g}{7}$" }
+    ],
+    "correctOption": "B",
+    "officialHint": "For pure rolling, a = g sin θ / (1 + I / mR²), with I = (2/5) mR² for a solid sphere.",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "sourcePack": "starter-pyqs"
+  },
+  {
+    "id": "starter-rot-moi-10",
+    "exam": "JEE_MAIN",
+    "year": 2024,
+    "shiftOrPaper": "Jan Shift 2",
+    "chapterId": "rotational-motion",
+    "subtopic": "Moment of Inertia & Parallel/Perpendicular Axes",
+    "format": "numerical",
+    "difficulty": "medium",
+    "focusTags": ["calculation", "formula_trap"],
+    "stemMarkdown": "A uniform circular disc has mass $M = 4\\text{ kg}$ and radius $R = 0.5\\text{ m}$. Calculate its moment of inertia (in $\\text{kg}\\cdot\\text{m}^2$) about an axis tangential to the rim and lying **in the plane** of the disc.",
+    "numericalAnswer": {
+      "value": 1.25,
+      "tolerance": 0.02,
+      "unit": "kg·m²"
+    },
+    "officialHint": "I_diameter = MR²/4; apply Parallel Axis Theorem: I = MR²/4 + MR² = (5/4)MR².",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "sourcePack": "starter-pyqs"
+  },
+  {
+    "id": "starter-grav-depth-11",
+    "exam": "NEET",
+    "year": 2022,
+    "shiftOrPaper": "NEET UG",
+    "chapterId": "gravitation",
+    "subtopic": "Universal Law & Variation of g with Altitude/Depth",
+    "format": "mcq",
+    "difficulty": "easy",
+    "focusTags": ["concept", "calculation"],
+    "stemMarkdown": "Assuming the Earth to be a uniform solid sphere of radius $R$, at what depth $d$ below the Earth's surface does the acceleration due to gravity reduce to one-fourth of its value on the surface?",
+    "options": [
+      { "key": "A", "markdown": "$\\dfrac{R}{4}$" },
+      { "key": "B", "markdown": "$\\dfrac{R}{2}$" },
+      { "key": "C", "markdown": "$\\dfrac{3R}{4}$" },
+      { "key": "D", "markdown": "$\\dfrac{2R}{3}$" }
+    ],
+    "correctOption": "C",
+    "officialHint": "g(d) = g₀(1 - d/R).",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "sourcePack": "starter-pyqs"
+  },
+  {
+    "id": "starter-fluid-soap-12",
+    "exam": "NEET",
+    "year": 2020,
+    "shiftOrPaper": "NEET UG",
+    "chapterId": "mechanical-properties-fluids",
+    "subtopic": "Surface Tension, Excess Pressure & Capillarity",
+    "format": "mcq",
+    "difficulty": "easy",
+    "focusTags": ["concept", "formula_trap"],
+    "stemMarkdown": "Two soap bubbles of radii $r_1 = 3\\text{ cm}$ and $r_2 = 4\\text{ cm}$ coalesce under isothermal conditions in vacuum to form a single soap bubble. The radius $R$ of the resulting bubble is:",
+    "options": [
+      { "key": "A", "markdown": "$5\\text{ cm}$" },
+      { "key": "B", "markdown": "$7\\text{ cm}$" },
+      { "key": "C", "markdown": "$3.5\\text{ cm}$" },
+      { "key": "D", "markdown": "$\\sqrt{7}\\text{ cm}$" }
+    ],
+    "correctOption": "A",
+    "officialHint": "In vacuum isothermal coalescence conserves surface area: R² = r1² + r2².",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "sourcePack": "starter-pyqs"
+  },
+  {
+    "id": "starter-thermo-pv-13",
+    "exam": "JEE_MAIN",
+    "year": 2024,
+    "shiftOrPaper": "Apr Shift 2",
+    "chapterId": "thermodynamics",
+    "subtopic": "P-V Indicator Diagrams & Cyclic Work",
+    "format": "mcq",
+    "difficulty": "medium",
+    "focusTags": ["diagram_graph", "calculation"],
+    "stemMarkdown": "An ideal gas undergoes the clockwise rectangular cyclic process $A \\to B \\to C \\to D \\to A$ shown in the $P$–$V$ diagram, where pressure varies between $2\\times 10^5\\text{ Pa}$ and $4\\times 10^5\\text{ Pa}$, and volume varies between $1\\text{ L}$ and $4\\text{ L}$ ($1\\text{ L} = 10^{-3}\\text{ m}^3$). Find the net work done **by** the gas in one complete cycle.",
+    "options": [
+      { "key": "A", "markdown": "$+300\\text{ J}$" },
+      { "key": "B", "markdown": "$+600\\text{ J}$" },
+      { "key": "C", "markdown": "$-600\\text{ J}$" },
+      { "key": "D", "markdown": "$+1200\\text{ J}$" }
+    ],
+    "correctOption": "B",
+    "questionDiagrams": [
+      {
+        "id": "diag-thermo-pv-13",
+        "source": "inline_svg",
+        "caption": "Clockwise rectangular cycle A→B→C→D→A between P = 2–4 × 10⁵ Pa and V = 1–4 L.",
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 210\"><rect width=\"360\" height=\"210\" fill=\"#111318\" rx=\"10\"/><line x1=\"54\" y1=\"174\" x2=\"328\" y2=\"174\" stroke=\"#A1A1AA\" stroke-width=\"1.8\"/><line x1=\"54\" y1=\"174\" x2=\"54\" y2=\"24\" stroke=\"#A1A1AA\" stroke-width=\"1.8\"/><rect x=\"108\" y=\"54\" width=\"164\" height=\"76\" fill=\"rgba(255,159,10,0.14)\" stroke=\"#FF9F0A\" stroke-width=\"2.2\"/><polygon points=\"196,54 185,48 185,60\" fill=\"#FF9F0A\"/><polygon points=\"272,96 266,85 278,85\" fill=\"#FF9F0A\"/><polygon points=\"184,130 195,124 195,136\" fill=\"#FF9F0A\"/><polygon points=\"108,88 102,99 114,99\" fill=\"#FF9F0A\"/><text x=\"96\" y=\"48\" fill=\"#F5F5F7\" font-size=\"12\" font-family=\"sans-serif\">A</text><text x=\"277\" y=\"48\" fill=\"#F5F5F7\" font-size=\"12\" font-family=\"sans-serif\">B</text><text x=\"277\" y=\"142\" fill=\"#F5F5F7\" font-size=\"12\" font-family=\"sans-serif\">C</text><text x=\"96\" y=\"142\" fill=\"#F5F5F7\" font-size=\"12\" font-family=\"sans-serif\">D</text><text x=\"12\" y=\"58\" fill=\"#F5F5F7\" font-size=\"11\" font-family=\"sans-serif\">4 bar</text><text x=\"12\" y=\"134\" fill=\"#F5F5F7\" font-size=\"11\" font-family=\"sans-serif\">2 bar</text><text x=\"98\" y=\"192\" fill=\"#F5F5F7\" font-size=\"11\" font-family=\"sans-serif\">1 L</text><text x=\"264\" y=\"192\" fill=\"#F5F5F7\" font-size=\"11\" font-family=\"sans-serif\">4 L</text><text x=\"18\" y=\"26\" fill=\"#64D2FF\" font-size=\"11\" font-family=\"sans-serif\">P</text><text x=\"316\" y=\"192\" fill=\"#64D2FF\" font-size=\"11\" font-family=\"sans-serif\">V</text></svg>"
+      }
+    ],
+    "officialHint": "Clockwise cycle on P-V graph gives positive work equal to enclosed area ΔP × ΔV.",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "sourcePack": "starter-pyqs"
+  },
+  {
+    "id": "starter-thermo-carnot-14",
+    "exam": "NEET",
+    "year": 2023,
+    "shiftOrPaper": "NEET UG",
+    "chapterId": "thermodynamics",
+    "subtopic": "Carnot Engine, Efficiency & Refrigerators",
+    "format": "mcq",
+    "difficulty": "easy",
+    "focusTags": ["formula_trap", "calculation"],
+    "stemMarkdown": "A Carnot heat engine operates between a hot reservoir at $227^\\circ\\text{C}$ and a cold sink at $127^\\circ\\text{C}$. If the engine absorbs $1000\\text{ J}$ of heat per cycle from the source, how much mechanical work does it deliver per cycle?",
+    "options": [
+      { "key": "A", "markdown": "$100\\text{ J}$" },
+      { "key": "B", "markdown": "$200\\text{ J}$" },
+      { "key": "C", "markdown": "$440\\text{ J}$" },
+      { "key": "D", "markdown": "$800\\text{ J}$" }
+    ],
+    "correctOption": "B",
+    "officialHint": "Always convert temperatures to Kelvin first: T1 = 500 K, T2 = 400 K.",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "sourcePack": "starter-pyqs"
+  },
+  {
+    "id": "starter-osc-spring-15",
+    "exam": "JEE_MAIN",
+    "year": 2022,
+    "shiftOrPaper": "Jun Shift 1",
+    "chapterId": "oscillations",
+    "subtopic": "Spring-Block Combinations (Series & Parallel)",
+    "format": "mcq",
+    "difficulty": "medium",
+    "focusTags": ["concept", "formula_trap"],
+    "stemMarkdown": "A block of mass $m$ rests on a smooth horizontal floor between two rigid walls and is connected to them on opposite sides by two massless springs of force constants $k$ and $2k$. If the block is slightly displaced along the line of the springs and released, its time period of oscillation is:",
+    "options": [
+      { "key": "A", "markdown": "$2\\pi\\sqrt{\\dfrac{m}{3k}}$" },
+      { "key": "B", "markdown": "$2\\pi\\sqrt{\\dfrac{3m}{2k}}$" },
+      { "key": "C", "markdown": "$2\\pi\\sqrt{\\dfrac{2m}{3k}}$" },
+      { "key": "D", "markdown": "$2\\pi\\sqrt{\\dfrac{m}{k}}$" }
+    ],
+    "correctOption": "A",
+    "officialHint": "Both springs oppose displacement in the same direction, so k_eff = k + 2k = 3k.",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "sourcePack": "starter-pyqs"
+  },
+  {
+    "id": "starter-waves-pipe-16",
+    "exam": "NEET",
+    "year": 2024,
+    "shiftOrPaper": "NEET UG",
+    "chapterId": "waves",
+    "subtopic": "Organ Pipes (Open & Closed) & Resonance Tube",
+    "format": "mcq",
+    "difficulty": "medium",
+    "focusTags": ["concept", "calculation"],
+    "stemMarkdown": "A closed organ pipe and an open organ pipe have the same length $L$. Neglecting end corrections, what is the ratio of the fundamental frequency of the closed pipe to the frequency of the **first overtone** of the open pipe?",
+    "options": [
+      { "key": "A", "markdown": "$1 : 2$" },
+      { "key": "B", "markdown": "$1 : 4$" },
+      { "key": "C", "markdown": "$1 : 3$" },
+      { "key": "D", "markdown": "$3 : 4$" }
+    ],
+    "correctOption": "B",
+    "officialHint": "Closed fundamental = v/(4L); open first overtone (2nd harmonic) = v/L.",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "sourcePack": "starter-pyqs"
+  },
+  {
+    "id": "starter-elec-gauss-17",
+    "exam": "NEET",
+    "year": 2022,
+    "shiftOrPaper": "NEET UG",
+    "chapterId": "electric-charges-fields",
+    "subtopic": "Electric Flux & Gauss Law Symmetry",
+    "format": "mcq",
+    "difficulty": "easy",
+    "focusTags": ["concept"],
+    "stemMarkdown": "A point charge $q$ is placed at the exact geometric centre of a cube of side $a$. The net electric flux passing through **any one face** of the cube is:",
+    "options": [
+      { "key": "A", "markdown": "$\\dfrac{q}{\\varepsilon_0}$" },
+      { "key": "B", "markdown": "$\\dfrac{q}{4\\varepsilon_0}$" },
+      { "key": "C", "markdown": "$\\dfrac{q}{6\\varepsilon_0}$" },
+      { "key": "D", "markdown": "$\\dfrac{q}{8\\varepsilon_0}$" }
+    ],
+    "correctOption": "C",
+    "officialHint": "By symmetry, the total Gauss flux q/ε₀ divides equally among all 6 faces.",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "sourcePack": "starter-pyqs"
+  },
+  {
+    "id": "starter-cap-dielectric-18",
+    "exam": "JEE_MAIN",
+    "year": 2024,
+    "shiftOrPaper": "Jan Shift 1",
+    "chapterId": "electrostatic-potential-capacitance",
+    "subtopic": "Dielectrics (Battery Connected vs Disconnected)",
+    "format": "numerical",
+    "difficulty": "medium",
+    "focusTags": ["formula_trap", "calculation"],
+    "stemMarkdown": "A parallel-plate air capacitor of capacitance $C_0 = 6\\,\\mu\\text{F}$ is charged by a $100\\text{ V}$ battery. The battery is then **disconnected**, and a dielectric slab of dielectric constant $K = 3$ is inserted to completely fill the space between the plates. Find the final electrostatic energy stored in the capacitor in millijoules ($\\text{mJ}$).",
+    "numericalAnswer": {
+      "value": 10,
+      "tolerance": 0.1,
+      "unit": "mJ"
+    },
+    "officialHint": "With battery disconnected, charge Q stays constant so U_f = U_0 / K.",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "sourcePack": "starter-pyqs"
+  },
+  {
+    "id": "starter-curr-wheatstone-19",
+    "exam": "JEE_MAIN",
+    "year": 2023,
+    "shiftOrPaper": "Apr Shift 1",
+    "chapterId": "current-electricity",
+    "subtopic": "Wheatstone Bridge, Meter Bridge & Potentiometer",
+    "format": "mcq",
+    "difficulty": "medium",
+    "focusTags": ["diagram_graph", "application"],
+    "stemMarkdown": "In the resistor bridge network shown below between terminals $P$ and $Q$, the four outer resistors are $R_1 = 4\\,\\Omega$, $R_2 = 6\\,\\Omega$, $R_3 = 8\\,\\Omega$, and $R_4 = 12\\,\\Omega$, while the central bridge resistor is $R_g = 10\\,\\Omega$. What is the equivalent resistance between $P$ and $Q$?",
+    "options": [
+      { "key": "A", "markdown": "$\\dfrac{20}{3}\\,\\Omega$" },
+      { "key": "B", "markdown": "$10\\,\\Omega$" },
+      { "key": "C", "markdown": "$\\dfrac{15}{2}\\,\\Omega$" },
+      { "key": "D", "markdown": "$15\\,\\Omega$" }
+    ],
+    "correctOption": "A",
+    "questionDiagrams": [
+      {
+        "id": "diag-curr-wheatstone-19",
+        "source": "inline_svg",
+        "caption": "Wheatstone bridge between P and Q with R1 = 4 Ω, R2 = 6 Ω, R3 = 8 Ω, R4 = 12 Ω, and central Rg = 10 Ω.",
+        "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 220\"><rect width=\"360\" height=\"220\" fill=\"#111318\" rx=\"10\"/><line x1=\"36\" y1=\"110\" x2=\"82\" y2=\"110\" stroke=\"#A1A1AA\" stroke-width=\"2\"/><line x1=\"278\" y1=\"110\" x2=\"324\" y2=\"110\" stroke=\"#A1A1AA\" stroke-width=\"2\"/><polygon points=\"82,110 180,38 278,110 180,182\" fill=\"none\" stroke=\"#0A84FF\" stroke-width=\"2.2\"/><line x1=\"180\" y1=\"38\" x2=\"180\" y2=\"182\" stroke=\"#FF9F0A\" stroke-width=\"2\" stroke-dasharray=\"5 3\"/><circle cx=\"36\" cy=\"110\" r=\"4\" fill=\"#64D2FF\"/><circle cx=\"324\" cy=\"110\" r=\"4\" fill=\"#64D2FF\"/><circle cx=\"180\" cy=\"38\" r=\"3.5\" fill=\"#F5F5F7\"/><circle cx=\"180\" cy=\"182\" r=\"3.5\" fill=\"#F5F5F7\"/><text x=\"20\" y=\"114\" fill=\"#64D2FF\" font-size=\"13\" font-weight=\"bold\" font-family=\"sans-serif\">P</text><text x=\"333\" y=\"114\" fill=\"#64D2FF\" font-size=\"13\" font-weight=\"bold\" font-family=\"sans-serif\">Q</text><rect x=\"102\" y=\"56\" width=\"42\" height=\"22\" rx=\"5\" fill=\"#1C1C1E\" stroke=\"#0A84FF\"/><text x=\"123\" y=\"71\" text-anchor=\"middle\" fill=\"#F5F5F7\" font-size=\"11\" font-family=\"sans-serif\">4 Ω</text><rect x=\"216\" y=\"56\" width=\"42\" height=\"22\" rx=\"5\" fill=\"#1C1C1E\" stroke=\"#0A84FF\"/><text x=\"237\" y=\"71\" text-anchor=\"middle\" fill=\"#F5F5F7\" font-size=\"11\" font-family=\"sans-serif\">6 Ω</text><rect x=\"102\" y=\"142\" width=\"42\" height=\"22\" rx=\"5\" fill=\"#1C1C1E\" stroke=\"#0A84FF\"/><text x=\"123\" y=\"157\" text-anchor=\"middle\" fill=\"#F5F5F7\" font-size=\"11\" font-family=\"sans-serif\">8 Ω</text><rect x=\"216\" y=\"142\" width=\"44\" height=\"22\" rx=\"5\" fill=\"#1C1C1E\" stroke=\"#0A84FF\"/><text x=\"238\" y=\"157\" text-anchor=\"middle\" fill=\"#F5F5F7\" font-size=\"11\" font-family=\"sans-serif\">12 Ω</text><rect x=\"156\" y=\"99\" width=\"48\" height=\"22\" rx=\"5\" fill=\"#1C1C1E\" stroke=\"#FF9F0A\"/><text x=\"180\" y=\"114\" text-anchor=\"middle\" fill=\"#FF9F0A\" font-size=\"11\" font-family=\"sans-serif\">10 Ω</text></svg>"
+      }
+    ],
+    "officialHint": "Check Wheatstone balance: 4/6 = 8/12, so no current flows through the 10 Ω branch.",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "sourcePack": "starter-pyqs"
+  },
+  {
+    "id": "starter-curr-stretch-20",
+    "exam": "NEET",
+    "year": 2021,
+    "shiftOrPaper": "NEET UG",
+    "chapterId": "current-electricity",
+    "subtopic": "Drift Velocity, Mobility & Temperature Dependence",
+    "format": "mcq",
+    "difficulty": "easy",
+    "focusTags": ["formula_trap", "calculation"],
+    "stemMarkdown": "A uniform metallic wire of resistance $16\\,\\Omega$ is stretched uniformly at constant volume until its length becomes double its original length. What is the new resistance of the wire?",
+    "options": [
+      { "key": "A", "markdown": "$32\\,\\Omega$" },
+      { "key": "B", "markdown": "$48\\,\\Omega$" },
+      { "key": "C", "markdown": "$64\\,\\Omega$" },
+      { "key": "D", "markdown": "$8\\,\\Omega$" }
+    ],
+    "correctOption": "C",
+    "officialHint": "At constant volume, R ∝ L², so doubling length multiplies resistance by 4.",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "sourcePack": "starter-pyqs"
+  },
+  {
+    "id": "starter-mag-lorentz-21",
+    "exam": "JEE_MAIN",
+    "year": 2023,
+    "shiftOrPaper": "Jan Shift 1",
+    "chapterId": "moving-charges-magnetism",
+    "subtopic": "Lorentz Force, Helical Path & Velocity Selector",
+    "format": "mcq",
+    "difficulty": "medium",
+    "focusTags": ["concept", "formula_trap"],
+    "stemMarkdown": "A proton ($q, m$) and an $\\alpha$-particle ($2q, 4m$) enter a uniform magnetic field $\\vec{B}$ perpendicularly with the **same kinetic energy** $K$. What is the ratio of the radius of the circular path of the $\\alpha$-particle to that of the proton ($r_\\alpha : r_p$)?",
+    "options": [
+      { "key": "A", "markdown": "$1 : 1$" },
+      { "key": "B", "markdown": "$1 : 2$" },
+      { "key": "C", "markdown": "$2 : 1$" },
+      { "key": "D", "markdown": "$\\sqrt{2} : 1$" }
+    ],
+    "correctOption": "A",
+    "officialHint": "Use r = √(2mK) / (qB); notice √m / q is identical for proton and alpha particle.",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "sourcePack": "starter-pyqs"
+  },
+  {
+    "id": "starter-optics-lens-22",
+    "exam": "NEET",
+    "year": 2023,
+    "shiftOrPaper": "NEET UG",
+    "chapterId": "ray-optics",
+    "subtopic": "Lens Maker Formula, Lens Combinations & Silvered Lens",
+    "format": "mcq",
+    "difficulty": "easy",
+    "focusTags": ["calculation", "application"],
+    "stemMarkdown": "An equiconvex lens made of glass of refractive index $\\mu = 1.5$ has radii of curvature of magnitude $20\\text{ cm}$ for both faces. What is its focal length in air?",
+    "options": [
+      { "key": "A", "markdown": "$+10\\text{ cm}$" },
+      { "key": "B", "markdown": "$+20\\text{ cm}$" },
+      { "key": "C", "markdown": "$+40\\text{ cm}$" },
+      { "key": "D", "markdown": "$-20\\text{ cm}$" }
+    ],
+    "correctOption": "B",
+    "officialHint": "1/f = (μ - 1)(1/R1 - 1/R2) with R1 = +20 cm and R2 = -20 cm.",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "sourcePack": "starter-pyqs"
+  },
+  {
+    "id": "starter-modern-photo-23",
+    "exam": "JEE_MAIN",
+    "year": 2024,
+    "shiftOrPaper": "Apr Shift 1",
+    "chapterId": "dual-nature",
+    "subtopic": "Photoelectric Effect & Einstein Equation",
+    "format": "numerical",
+    "difficulty": "medium",
+    "focusTags": ["calculation", "application"],
+    "stemMarkdown": "Monochromatic light of wavelength $\\lambda = 310\\text{ nm}$ is incident on a metal surface whose work function is $\\phi_0 = 2.2\\text{ eV}$. Taking $hc = 1240\\text{ eV}\\cdot\\text{nm}$, find the stopping potential $V_0$ in volts ($\\text{V}$).",
+    "numericalAnswer": {
+      "value": 1.8,
+      "tolerance": 0.05,
+      "unit": "V"
+    },
+    "officialHint": "E = hc/λ = 1240/310 = 4.0 eV; eV₀ = E - φ₀.",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "sourcePack": "starter-pyqs"
+  },
+  {
+    "id": "starter-semi-logic-24",
+    "exam": "NEET",
+    "year": 2024,
+    "shiftOrPaper": "NEET UG",
+    "chapterId": "semiconductors",
+    "subtopic": "Boolean Algebra & Logic Gates (AND, OR, NOT, NAND, NOR, XOR)",
+    "format": "mcq",
+    "difficulty": "easy",
+    "focusTags": ["concept", "application"],
+    "stemMarkdown": "The output of a two-input **NAND** gate with inputs $A$ and $B$ is fed directly into both tied inputs of a second **NAND** gate. The overall combination behaves identically to which single logic gate?",
+    "options": [
+      { "key": "A", "markdown": "OR gate" },
+      { "key": "B", "markdown": "AND gate" },
+      { "key": "C", "markdown": "NOR gate" },
+      { "key": "D", "markdown": "XOR gate" }
+    ],
+    "correctOption": "B",
+    "officialHint": "A NAND gate with tied inputs acts as a NOT gate, so NOT(NAND(A, B)) = AND(A, B).",
+    "createdAt": "2026-12-12T00:00:00Z",
+    "sourcePack": "starter-pyqs"
+  }
+]

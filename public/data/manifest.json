@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-12T00:00:00Z",
+  "packs": [
+    {
+      "id": "starter-pyqs",
+      "title": "Phyzix Starter JEE & NEET PYQs",
+      "description": "24 curated, verified Class 11 & 12 Physics questions including 5 embedded vector/circuit/graph figures.",
+      "file": "starter-pyqs.json",
+      "questionCount": 24
+    }
+  ]
+}
