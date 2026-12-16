@@ -11,6 +11,10 @@ import {
   Upload,
 } from 'lucide-react';
 import { CHAPTER_BY_ID, PHYSICS_CHAPTERS } from '../data/physicsCatalog';
+import {
+  matchSubtopic,
+  type SubtopicMappingSummary,
+} from '../data/subtopicMatcher';
 import { phyzixDb } from '../services/db';
 import {
   extractPyqFromImageWithGemini,
@@ -50,6 +54,7 @@ interface DirectImportRun {
   label: string;
   progress: PdfImportProgress | null;
   stats: PdfImportStats | null;
+  subtopicMappings: SubtopicMappingSummary[];
   errors: string[];
   preview: PhysicsQuestion[];
 }
@@ -61,6 +66,7 @@ const IDLE_RUN: DirectImportRun = {
   label: '',
   progress: null,
   stats: null,
+  subtopicMappings: [],
   errors: [],
   preview: [],
 };
@@ -264,6 +270,7 @@ export function ImportCenterSheet({
         finished: true,
         aborted: result.aborted,
         stats: result.stats,
+        subtopicMappings: result.subtopicMappings,
         errors: result.errors,
       }));
     } catch (err) {
@@ -343,12 +350,23 @@ export function ImportCenterSheet({
         ];
       }
 
+      const subMatch = matchSubtopic(
+        draft.data.chapterId,
+        draft.data.subtopic,
+        draft.data.stemMarkdown,
+      );
+
       savedQuestions.push({
         id: `ocr-q-${draft.id}`,
         exam: draft.data.exam,
         year: draft.data.year,
         chapterId: draft.data.chapterId,
-        subtopic: draft.data.subtopic,
+        subtopic: subMatch.subtopic || undefined,
+        originalSubtopic:
+          draft.data.originalSubtopic &&
+          draft.data.originalSubtopic !== subMatch.subtopic
+            ? draft.data.originalSubtopic
+            : subMatch.originalSubtopic,
         format: draft.data.format,
         difficulty: draft.data.difficulty,
         stemMarkdown: draft.data.stemMarkdown,
@@ -411,6 +429,10 @@ export function ImportCenterSheet({
     }
 
     const parsedYear = Number(manualYear);
+    const resolvedManualSubtopic = manualSubtopic.trim()
+      ? manualSubtopic.trim()
+      : matchSubtopic(manualChapterId, undefined, manualStem.trim()).subtopic ||
+        undefined;
     const question: PhysicsQuestion = {
       id: qId,
       exam: manualExam,
@@ -419,7 +441,7 @@ export function ImportCenterSheet({
           ? parsedYear
           : undefined,
       chapterId: manualChapterId,
-      subtopic: manualSubtopic.trim() || undefined,
+      subtopic: resolvedManualSubtopic,
       format: manualFormat,
       difficulty: manualDifficulty,
       stemMarkdown: manualStem.trim(),
@@ -505,10 +527,38 @@ export function ImportCenterSheet({
             <span className="badge badge-green">{st.imported} Imported</span>
             <span className="badge badge-blue">{st.diagramsCropped} Figures</span>
             <span className="badge badge-teal">{st.answerKeysMatched} Keys</span>
+            {st.subtopicsMapped > 0 && (
+              <span className="badge badge-teal">{st.subtopicsMapped} Subtopics Mapped</span>
+            )}
             {st.duplicatesSkipped > 0 && (
               <span className="badge badge-amber">{st.duplicatesSkipped} Dupes</span>
             )}
             {st.pagesFailed > 0 && <span className="badge badge-coral">{st.pagesFailed} Failed</span>}
+          </div>
+        )}
+        {run.subtopicMappings.length > 0 && (
+          <div
+            className="stack-xs"
+            style={{
+              borderTop: '1px solid var(--border-hairline)',
+              paddingTop: 6,
+            }}
+          >
+            <span className="field-label" style={{ fontSize: 11 }}>
+              Auto-Categorized Subtopics
+            </span>
+            {run.subtopicMappings.slice(0, 4).map((m) => (
+              <div
+                key={`${m.chapterId}-${m.targetSubtopic}`}
+                style={{ fontSize: 11, color: 'var(--text-secondary)' }}
+              >
+                {m.rawSubtopics.slice(0, 2).join(', ')} →{' '}
+                <strong style={{ color: 'var(--accent-teal)' }}>
+                  {m.targetSubtopic}
+                </strong>{' '}
+                ({m.count})
+              </div>
+            ))}
           </div>
         )}
         {run.preview.map((q) => (
@@ -523,8 +573,9 @@ export function ImportCenterSheet({
           >
             <strong style={{ color: 'var(--accent-teal)' }}>
               {CHAPTER_BY_ID[q.chapterId]?.shortTitle ?? q.chapterId}
-            </strong>{' '}
-            · {q.stemMarkdown.replace(/\$/g, '').slice(0, 80)}…
+            </strong>
+            {q.subtopic ? ` · ${q.subtopic}` : ''} ·{' '}
+            {q.stemMarkdown.replace(/\$/g, '').slice(0, 80)}…
           </div>
         ))}
         {run.errors.slice(0, 3).map((e) => (
@@ -762,12 +813,42 @@ export function ImportCenterSheet({
                 <span className="badge badge-amber">
                   {filePreview.skippedDuplicates} Duplicates Skipped
                 </span>
+                {filePreview.subtopicMappings.length > 0 && (
+                  <span className="badge badge-teal">
+                    {filePreview.subtopicMappings.reduce((sum, m) => sum + m.count, 0)} Subtopics Auto-Mapped
+                  </span>
+                )}
                 {filePreview.skippedInvalid > 0 && (
                   <span className="badge badge-coral">
                     {filePreview.skippedInvalid} Invalid
                   </span>
                 )}
               </div>
+              {filePreview.subtopicMappings.length > 0 && (
+                <div
+                  className="stack-xs"
+                  style={{
+                    borderTop: '1px solid var(--border-hairline)',
+                    paddingTop: 6,
+                  }}
+                >
+                  <span className="field-label" style={{ fontSize: 11 }}>
+                    Auto-Categorized Subtopics
+                  </span>
+                  {filePreview.subtopicMappings.slice(0, 5).map((m) => (
+                    <div
+                      key={`${m.chapterId}-${m.targetSubtopic}`}
+                      style={{ fontSize: 11, color: 'var(--text-secondary)' }}
+                    >
+                      {m.rawSubtopics.slice(0, 2).join(', ')} →{' '}
+                      <strong style={{ color: 'var(--accent-teal)' }}>
+                        {m.targetSubtopic}
+                      </strong>{' '}
+                      ({m.count})
+                    </div>
+                  ))}
+                </div>
+              )}
               {filePreview.questions.slice(0, 3).map((q) => (
                 <div
                   key={q.id}
@@ -780,8 +861,8 @@ export function ImportCenterSheet({
                 >
                   <strong style={{ color: 'var(--accent-teal)' }}>
                     {CHAPTER_BY_ID[q.chapterId]?.shortTitle ?? q.chapterId}
-                  </strong>{' '}
-                  · {q.stemMarkdown.slice(0, 90)}...
+                  </strong>
+                  {q.subtopic ? ` · ${q.subtopic}` : ''} · {q.stemMarkdown.slice(0, 90)}...
                 </div>
               ))}
               <button
@@ -853,61 +934,100 @@ export function ImportCenterSheet({
             </div>
           )}
 
-          {ocrDrafts.map((draft, idx) => (
-            <div key={draft.id} className="ios-card-elevated stack-sm">
-              <div className="row-between">
-                <strong style={{ fontSize: 13 }}>
-                  Scan #{idx + 1} · {CHAPTER_BY_ID[draft.data.chapterId]?.shortTitle}
-                </strong>
-                <span className="badge badge-blue">{draft.data.exam}</span>
-              </div>
-              <img
-                src={draft.previewUrl}
-                alt={draft.fileName}
-                style={{
-                  width: '100%',
-                  maxHeight: 150,
-                  objectFit: 'contain',
-                  borderRadius: 8,
-                  background: '#000',
-                }}
-              />
-              <textarea
-                className="ios-textarea"
-                value={draft.data.stemMarkdown}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  setOcrDrafts((prev) =>
-                    prev.map((d) =>
-                      d.id === draft.id
-                        ? { ...d, data: { ...d.data, stemMarkdown: value } }
-                        : d,
-                    ),
-                  );
-                }}
-              />
-              <div className="row-between">
-                <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                  Keep photo attached as Question Diagram
-                </span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={draft.keepDiagram}
-                  className={`ios-switch ${draft.keepDiagram ? 'on' : ''}`}
-                  onClick={() =>
+          {ocrDrafts.map((draft, idx) => {
+            const draftChapter = CHAPTER_BY_ID[draft.data.chapterId];
+            return (
+              <div key={draft.id} className="ios-card-elevated stack-sm">
+                <div className="row-between">
+                  <strong style={{ fontSize: 13 }}>
+                    Scan #{idx + 1} · {draftChapter?.shortTitle}
+                  </strong>
+                  <span className="badge badge-blue">{draft.data.exam}</span>
+                </div>
+                <img
+                  src={draft.previewUrl}
+                  alt={draft.fileName}
+                  style={{
+                    width: '100%',
+                    maxHeight: 150,
+                    objectFit: 'contain',
+                    borderRadius: 8,
+                    background: '#000',
+                  }}
+                />
+                {draftChapter && (
+                  <div className="field-group">
+                    <label
+                      className="field-label"
+                      htmlFor={`ocr-subtopic-${draft.id}`}
+                    >
+                      Preset Subtopic
+                    </label>
+                    <select
+                      id={`ocr-subtopic-${draft.id}`}
+                      className="ios-select"
+                      value={draft.data.subtopic ?? ''}
+                      onChange={(e) => {
+                        const value = e.target.value;
+                        setOcrDrafts((prev) =>
+                          prev.map((d) =>
+                            d.id === draft.id
+                              ? { ...d, data: { ...d.data, subtopic: value } }
+                              : d,
+                          ),
+                        );
+                      }}
+                    >
+                      {draftChapter.subtopics.map((st) => (
+                        <option key={st} value={st}>
+                          {st}
+                        </option>
+                      ))}
+                    </select>
+                    {draft.data.originalSubtopic && (
+                      <span className="field-help" style={{ margin: 0 }}>
+                        Auto-mapped from: {draft.data.originalSubtopic}
+                      </span>
+                    )}
+                  </div>
+                )}
+                <textarea
+                  className="ios-textarea"
+                  value={draft.data.stemMarkdown}
+                  onChange={(e) => {
+                    const value = e.target.value;
                     setOcrDrafts((prev) =>
                       prev.map((d) =>
                         d.id === draft.id
-                          ? { ...d, keepDiagram: !d.keepDiagram }
+                          ? { ...d, data: { ...d.data, stemMarkdown: value } }
                           : d,
                       ),
-                    )
-                  }
+                    );
+                  }}
                 />
+                <div className="row-between">
+                  <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                    Keep photo attached as Question Diagram
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={draft.keepDiagram}
+                    className={`ios-switch ${draft.keepDiagram ? 'on' : ''}`}
+                    onClick={() =>
+                      setOcrDrafts((prev) =>
+                        prev.map((d) =>
+                          d.id === draft.id
+                            ? { ...d, keepDiagram: !d.keepDiagram }
+                            : d,
+                        ),
+                      )
+                    }
+                  />
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
 
           {ocrDrafts.length > 0 && (
             <button
@@ -1005,7 +1125,7 @@ export function ImportCenterSheet({
                 value={manualSubtopic}
                 onChange={(e) => setManualSubtopic(e.target.value)}
               >
-                <option value="">General</option>
+                <option value="">Auto-Categorize from Stem</option>
                 {selectedChapter.subtopics.map((st) => (
                   <option key={st} value={st}>
                     {st}

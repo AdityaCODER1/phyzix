@@ -1,3 +1,4 @@
+import { normalizeBankSubtopics } from '../data/subtopicMatcher';
 import {
   AppSettings,
   CachedGeminiSolution,
@@ -397,7 +398,8 @@ export async function importBackupArchive(
     );
   }
 
-  const questions = Array.isArray(parsed.questions) ? parsed.questions : [];
+  const rawQuestions = Array.isArray(parsed.questions) ? parsed.questions : [];
+  const questions = normalizeBankSubtopics(rawQuestions).allQuestions;
   const questionStates = Array.isArray(parsed.questionStates)
     ? parsed.questionStates
     : [];

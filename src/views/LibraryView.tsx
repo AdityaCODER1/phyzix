@@ -10,10 +10,12 @@ import {
   Loader2,
   Smartphone,
   Sparkles,
+  Tags,
   Trash2,
   Upload,
   Wifi,
 } from 'lucide-react';
+import type { BankNormalizationResult } from '../data/subtopicMatcher';
 import { InstallPromptState } from '../pwa/useInstallPrompt';
 import { exportBackupArchive, importBackupArchive } from '../services/db';
 import { testGeminiConnection } from '../services/gemini';
@@ -36,6 +38,7 @@ export interface LibraryViewProps {
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   onOpenImportCenter: () => void;
   onBackupRestored: () => Promise<void>;
+  onRecategorizeSubtopics?: () => Promise<BankNormalizationResult>;
 }
 
 export function LibraryView({
@@ -45,6 +48,7 @@ export function LibraryView({
   onUpdateSettings,
   onOpenImportCenter,
   onBackupRestored,
+  onRecategorizeSubtopics,
 }: LibraryViewProps) {
   const [showKey, setShowKey] = useState(false);
   const [testingKey, setTestingKey] = useState(false);
@@ -61,6 +65,9 @@ export function LibraryView({
     message: string;
   } | null>(null);
 
+  const [recatBusy, setRecatBusy] = useState(false);
+  const [recatFeedback, setRecatFeedback] = useState<string | null>(null);
+
   const neetCount = questions.filter((q) => q.exam === 'NEET').length;
   const jeeCount = questions.filter(
     (q) => q.exam === 'JEE_MAIN' || q.exam === 'JEE_ADV',
@@ -68,6 +75,26 @@ export function LibraryView({
   const aiCustomCount = questions.filter(
     (q) => q.exam === 'AI_GENERATED' || q.exam === 'CUSTOM',
   ).length;
+
+  const handleRecategorize = async () => {
+    if (!onRecategorizeSubtopics) return;
+    setRecatBusy(true);
+    setRecatFeedback(null);
+    try {
+      const result = await onRecategorizeSubtopics();
+      if (result.recategorizedCount > 0) {
+        setRecatFeedback(
+          `Auto-categorized ${result.recategorizedCount} question${result.recategorizedCount === 1 ? '' : 's'} into preset subtopics.`,
+        );
+      } else {
+        setRecatFeedback(
+          `All ${result.allQuestions.length} questions are aligned to preset subtopics.`,
+        );
+      }
+    } finally {
+      setRecatBusy(false);
+    }
+  };
 
   const handlePasteKey = async () => {
     try {
@@ -178,6 +205,25 @@ export function LibraryView({
           <FileUp size={16} />
           Open Import Center (PDF · Photo · JSON · Manual)
         </button>
+
+        {onRecategorizeSubtopics && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-full"
+            disabled={recatBusy || questions.length === 0}
+            onClick={() => void handleRecategorize()}
+          >
+            {recatBusy ? <Loader2 size={15} className="spin" /> : <Tags size={15} />}
+            Re-categorize Subtopics
+          </button>
+        )}
+
+        {recatFeedback && (
+          <div className="status-banner success">
+            <CheckCircle2 size={16} />
+            <span>{recatFeedback}</span>
+          </div>
+        )}
       </section>
 
       {/* Gemini API & Model Presets */}

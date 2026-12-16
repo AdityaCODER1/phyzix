@@ -4,6 +4,10 @@ import { ApiKeyPromptSheet } from './components/ApiKeyPromptSheet';
 import { AppTab, BottomNav } from './components/BottomNav';
 import { ImportCenterSheet } from './components/ImportCenterSheet';
 import { CHAPTER_BY_ID } from './data/physicsCatalog';
+import {
+  normalizeBankSubtopics,
+  type BankNormalizationResult,
+} from './data/subtopicMatcher';
 import { useInstallPrompt } from './pwa/useInstallPrompt';
 import {
   loadAppSettings,
@@ -75,7 +79,12 @@ export function App() {
         phyzixDb.getAllTests(),
       ]);
 
-    setQuestions(allQuestions);
+    const normalized = normalizeBankSubtopics(allQuestions);
+    if (normalized.changedQuestions.length > 0) {
+      await phyzixDb.putQuestions(normalized.changedQuestions);
+    }
+
+    setQuestions(normalized.allQuestions);
     setStatesById(
       Object.fromEntries(allStates.map((st) => [st.questionId, st])),
     );
@@ -83,6 +92,18 @@ export function App() {
       Object.fromEntries(allSolutions.map((sol) => [sol.questionId, sol])),
     );
     setTestHistory(allTests);
+  }, []);
+
+  const handleRecategorizeSubtopics = useCallback(async (): Promise<BankNormalizationResult> => {
+    const current = await phyzixDb.getAllQuestions();
+    const result = normalizeBankSubtopics(current, {
+      includeOriginalSubtopicReeval: true,
+    });
+    if (result.changedQuestions.length > 0) {
+      await phyzixDb.putQuestions(result.changedQuestions);
+    }
+    setQuestions(result.allQuestions);
+    return result;
   }, []);
 
   useEffect(() => {
@@ -478,6 +499,7 @@ export function App() {
             onUpdateSettings={handleUpdateSettings}
             onOpenImportCenter={() => setImportCenterOpen(true)}
             onBackupRestored={hydrateFromDb}
+            onRecategorizeSubtopics={handleRecategorizeSubtopics}
           />
         )}
       </main>

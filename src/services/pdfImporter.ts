@@ -1,4 +1,9 @@
 import { PHYSICS_CHAPTERS } from '../data/physicsCatalog';
+import {
+  autocategorizeImportedSubtopics,
+  matchSubtopic,
+  type SubtopicMappingSummary,
+} from '../data/subtopicMatcher';
 import type { AppSettings, ExamSource, PhysicsQuestion, QuestionDiagram } from '../types/models';
 import {
   canvasToPageJpegPayload,
@@ -14,6 +19,7 @@ export interface PdfImportStats {
   diagramsCropped: number;
   answerKeysMatched: number;
   duplicatesSkipped: number;
+  subtopicsMapped: number;
   pagesProcessed: number;
   pagesFailed: number;
 }
@@ -46,6 +52,7 @@ export interface PdfImportOptions {
 export interface PdfImportResult {
   stats: PdfImportStats;
   questions: PhysicsQuestion[];
+  subtopicMappings: SubtopicMappingSummary[];
   errors: string[];
   aborted: boolean;
 }
@@ -251,13 +258,17 @@ async function buildQuestionsFromExtraction(
         ? ctx.chapterOverrideId
         : q.chapterId;
 
+    const rawSubtopic = q.originalSubtopic || q.subtopic;
+    const subtopicMatch = matchSubtopic(chapterId, rawSubtopic, q.stemMarkdown);
+
     const question: PhysicsQuestion = {
       id,
       exam: q.exam === 'CUSTOM' ? ctx.defaultExam : q.exam,
       year: q.year,
       shiftOrPaper: q.shiftOrPaper,
       chapterId,
-      subtopic: q.subtopic,
+      subtopic: subtopicMatch.subtopic || undefined,
+      originalSubtopic: subtopicMatch.originalSubtopic,
       format: q.format,
       difficulty: q.difficulty,
       stemMarkdown: q.stemMarkdown,
@@ -291,10 +302,13 @@ export async function importPyqsFromPdfFiles(options: PdfImportOptions): Promise
     diagramsCropped: 0,
     answerKeysMatched: 0,
     duplicatesSkipped: 0,
+    subtopicsMapped: 0,
     pagesProcessed: 0,
     pagesFailed: 0,
   };
   const allImported: PhysicsQuestion[] = [];
+  const allMappings: SubtopicMappingSummary[] = [];
+  const mappedQuestionIds = new Set<string>();
   const errors: string[] = [];
   const seenFingerprints = new Set(
     options.existingQuestions.map((q) => computeStemFingerprint(q.stemMarkdown)),
@@ -336,6 +350,7 @@ export async function importPyqsFromPdfFiles(options: PdfImportOptions): Promise
       };
       const fileQuestions: PendingKeyed[] = [];
       const answerKey = new Map<number, string>();
+      let fileMappings: SubtopicMappingSummary[] = [];
 
       try {
         for (let pi = 0; pi < pages.length; pi += 1) {
@@ -363,6 +378,7 @@ export async function importPyqsFromPdfFiles(options: PdfImportOptions): Promise
               mimeType: payload.mimeType,
               settings: options.settings,
               defaultExam: options.defaultExam,
+              chapterOverrideId: options.chapterOverrideId,
               signal: options.signal,
             });
             throwIfAborted(options.signal);
@@ -378,8 +394,33 @@ export async function importPyqsFromPdfFiles(options: PdfImportOptions): Promise
               answerKey.set(e.questionNumber, e.answer);
             }
 
-            // Reconcile answer-key entries onto any unanswered questions of this file.
             const changed = new Map<string, PhysicsQuestion>();
+
+            // Cross-page section-consensus subtopic auto-categorization across this PDF
+            if (fileQuestions.length > 0) {
+              const consensus = autocategorizeImportedSubtopics(
+                fileQuestions.map((f) => f.question),
+                { preserveExistingExact: false },
+              );
+              fileMappings = consensus.mappings;
+              consensus.questions.forEach((categorizedQ, idx) => {
+                const current = fileQuestions[idx].question;
+                if (
+                  current.subtopic !== categorizedQ.subtopic ||
+                  current.originalSubtopic !== categorizedQ.originalSubtopic
+                ) {
+                  current.subtopic = categorizedQ.subtopic;
+                  current.originalSubtopic = categorizedQ.originalSubtopic;
+                  changed.set(current.id, current);
+                }
+                if (current.originalSubtopic) {
+                  mappedQuestionIds.add(current.id);
+                }
+              });
+              stats.subtopicsMapped = mappedQuestionIds.size;
+            }
+
+            // Reconcile answer-key entries onto any unanswered questions of this file.
             for (const item of fileQuestions) {
               const q = item.question;
               if (item.questionNumber == null) continue;
@@ -438,6 +479,7 @@ export async function importPyqsFromPdfFiles(options: PdfImportOptions): Promise
           });
         }
       } finally {
+        allMappings.push(...fileMappings);
         await pdfDoc.destroy();
       }
     }
@@ -453,7 +495,7 @@ export async function importPyqsFromPdfFiles(options: PdfImportOptions): Promise
     }
   }
 
-  return { stats, questions: allImported, errors, aborted };
+  return { stats, questions: allImported, subtopicMappings: allMappings, errors, aborted };
 }
 
 export interface PhotoImportOptions {
@@ -476,10 +518,13 @@ export async function importMultiPyqsFromImageFiles(
     diagramsCropped: 0,
     answerKeysMatched: 0,
     duplicatesSkipped: 0,
+    subtopicsMapped: 0,
     pagesProcessed: 0,
     pagesFailed: 0,
   };
   const all: PhysicsQuestion[] = [];
+  let latestMappings: SubtopicMappingSummary[] = [];
+  const mappedIds = new Set<string>();
   const errors: string[] = [];
   const seenFingerprints = new Set(
     options.existingQuestions.map((q) => computeStemFingerprint(q.stemMarkdown)),
@@ -507,6 +552,7 @@ export async function importMultiPyqsFromImageFiles(
           mimeType: compressed.mimeType,
           settings: options.settings,
           defaultExam: options.defaultExam,
+          chapterOverrideId: options.chapterOverrideId,
           signal: options.signal,
         });
         const ctx: PageProcessorContext = {
@@ -525,14 +571,42 @@ export async function importMultiPyqsFromImageFiles(
         }
         const built = await buildQuestionsFromExtraction(ctx, result.questions, i + 1, canvas);
         freeCanvas(canvas);
-        const list = built.map((b) => b.question);
-        if (list.length) {
-          await phyzixDb.putQuestions(list);
-          await options.onQuestionsBatchImported?.(list);
+        const newList = built.map((b) => b.question);
+        all.push(...newList);
+
+        const changed = new Map<string, PhysicsQuestion>();
+        if (all.length > 0) {
+          const consensus = autocategorizeImportedSubtopics(all, {
+            preserveExistingExact: false,
+          });
+          latestMappings = consensus.mappings;
+          consensus.questions.forEach((categorizedQ, idx) => {
+            const current = all[idx];
+            if (
+              current.subtopic !== categorizedQ.subtopic ||
+              current.originalSubtopic !== categorizedQ.originalSubtopic
+            ) {
+              current.subtopic = categorizedQ.subtopic;
+              current.originalSubtopic = categorizedQ.originalSubtopic;
+              changed.set(current.id, current);
+            }
+            if (current.originalSubtopic) {
+              mappedIds.add(current.id);
+            }
+          });
+          stats.subtopicsMapped = mappedIds.size;
         }
-        stats.imported += list.length;
+
+        const batchMap = new Map<string, PhysicsQuestion>();
+        newList.forEach((q) => batchMap.set(q.id, q));
+        changed.forEach((q, id) => batchMap.set(id, q));
+        const batchList = [...batchMap.values()];
+        if (batchList.length) {
+          await phyzixDb.putQuestions(batchList);
+          await options.onQuestionsBatchImported?.(batchList);
+        }
+        stats.imported += newList.length;
         stats.pagesProcessed += 1;
-        all.push(...list);
       } catch (err) {
         if (isAbort(err)) throw err;
         stats.pagesFailed += 1;
@@ -542,7 +616,7 @@ export async function importMultiPyqsFromImageFiles(
   } catch (err) {
     if (isAbort(err)) aborted = true;
   }
-  return { stats, questions: all, errors, aborted };
+  return { stats, questions: all, subtopicMappings: latestMappings, errors, aborted };
 }
 
 async function imageBlobToCanvas(blob: Blob): Promise<HTMLCanvasElement | null> {

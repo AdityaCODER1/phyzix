@@ -1,3 +1,4 @@
+import { normalizeBankSubtopics } from '../data/subtopicMatcher';
 import { PhysicsQuestion } from '../types/models';
 import { phyzixDb } from './db';
 
@@ -60,11 +61,12 @@ export async function syncStaticPyqPacks(): Promise<PackSyncResult> {
 
       const missing = items.filter((q) => q && q.id && !existingIds.has(q.id));
       if (missing.length > 0) {
-        await phyzixDb.putQuestions(missing);
-        for (const q of missing) {
+        const normalized = normalizeBankSubtopics(missing).allQuestions;
+        await phyzixDb.putQuestions(normalized);
+        for (const q of normalized) {
           existingIds.add(q.id);
         }
-        questionsAdded += missing.length;
+        questionsAdded += normalized.length;
       }
     } catch {
       // Skip unavailable optional packs cleanly

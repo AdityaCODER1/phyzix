@@ -153,11 +153,18 @@ async function fetchFromHuggingFace(limit) {
       if (!['A', 'B', 'C', 'D'].includes(ans)) continue;
 
       const chapterId = matchChapter(meta.chapter, parsed.stem);
+      const rawSubtopic =
+        typeof meta.subtopic === 'string' && meta.subtopic.trim()
+          ? meta.subtopic.trim()
+          : typeof meta.topic === 'string' && meta.topic.trim()
+            ? meta.topic.trim()
+            : undefined;
       collected.push({
         id: `neet-hf-${stemHash(parsed.stem)}`,
         exam: 'NEET',
         year: extractYear(meta.chapter, meta.year),
         chapterId,
+        ...(rawSubtopic ? { subtopic: rawSubtopic } : {}),
         format: 'mcq',
         difficulty: ['easy', 'medium', 'hard'].includes(
           String(meta.difficulty || '').toLowerCase(),
@@ -200,11 +207,18 @@ function ingestLocalFile(filePath) {
 
       if (options.length < 2) return null;
       const ans = String(entry.correctOption || entry.answer || '').trim().toUpperCase();
+      const rawSubtopic =
+        typeof entry.subtopic === 'string' && entry.subtopic.trim()
+          ? entry.subtopic.trim()
+          : typeof entry.section === 'string' && entry.section.trim()
+            ? entry.section.trim()
+            : undefined;
       return {
         id: entry.id || `neet-local-${stemHash(stem)}`,
         exam: entry.exam || 'NEET',
         year: Number(entry.year) || undefined,
-        chapterId: matchChapter(entry.chapterId || entry.chapter, stem),
+        chapterId: matchChapter(entry.chapterId || entry.chapter || rawSubtopic, stem),
+        ...(rawSubtopic ? { subtopic: rawSubtopic } : {}),
         format: 'mcq',
         difficulty: entry.difficulty || 'medium',
         stemMarkdown: stem,

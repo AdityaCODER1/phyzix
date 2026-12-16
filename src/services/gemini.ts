@@ -1,5 +1,9 @@
 import { CHAPTER_BY_ID, matchChapterId, PHYSICS_CHAPTERS } from '../data/physicsCatalog';
 import {
+  buildPresetSubtopicsPromptBlock,
+  matchSubtopic,
+} from '../data/subtopicMatcher';
+import {
   AppSettings,
   CachedGeminiSolution,
   CognitiveFocus,
@@ -748,6 +752,7 @@ export interface VisionOcrExtractedQuestion {
   numericalAnswer?: { value: number; tolerance?: number; unit?: string };
   chapterId: string;
   subtopic?: string;
+  originalSubtopic?: string;
   year?: number;
   exam: ExamSource;
   difficulty: DifficultyLevel;
@@ -801,8 +806,11 @@ export async function extractPyqFromImageWithGemini(params: {
     `Extract the JEE/NEET Physics question from this screenshot or photo into clean Markdown + LaTeX ($...$ inline, $$...$$ display).`,
     `- Preserve all numbers, units, and mathematical expressions accurately.`,
     `- Map chapterId to the exact matching NCERT chapter ID from the enum.`,
+    `- Pick subtopic from the exact canonical preset subtopic list for the chosen chapterId below.`,
     `- Set hasDiagram = true if the image includes a physical figure, circuit, ray diagram, pulley/incline sketch, or graph needed to understand the problem.`,
     `- Only set correctOption if clearly marked or solvable with certainty.`,
+    ``,
+    buildPresetSubtopicsPromptBlock(),
   ].join('\n');
 
   const response = await callGeminiRest(solverModel, apiKey, {
@@ -844,8 +852,14 @@ export async function extractPyqFromImageWithGemini(params: {
     hasDiagram: boolean;
   }>(text);
 
+  const stemMarkdown = raw.stemMarkdown?.trim() || '';
+  const chapterId = CHAPTER_BY_ID[raw.chapterId]
+    ? raw.chapterId
+    : matchChapterId(raw.chapterId || raw.subtopic, stemMarkdown);
+  const subtopicMatch = matchSubtopic(chapterId, raw.subtopic, stemMarkdown);
+
   return {
-    stemMarkdown: raw.stemMarkdown?.trim() || '',
+    stemMarkdown,
     format: raw.format === 'numerical' ? 'numerical' : 'mcq',
     options: raw.format === 'mcq' ? raw.options : undefined,
     correctOption: raw.format === 'mcq' ? raw.correctOption : undefined,
@@ -857,8 +871,9 @@ export async function extractPyqFromImageWithGemini(params: {
             unit: raw.numericalUnit || undefined,
           }
         : undefined,
-    chapterId: CHAPTER_BY_ID[raw.chapterId] ? raw.chapterId : 'laws-of-motion',
-    subtopic: raw.subtopic || undefined,
+    chapterId,
+    subtopic: subtopicMatch.subtopic || undefined,
+    originalSubtopic: subtopicMatch.originalSubtopic,
     year:
       typeof raw.year === 'number' && raw.year >= 1980 && raw.year <= 2035
         ? raw.year
@@ -879,6 +894,7 @@ export interface ExtractedPageQuestion {
   answerSource?: 'printed' | 'ai_verified';
   chapterId: string;
   subtopic?: string;
+  originalSubtopic?: string;
   year?: number;
   shiftOrPaper?: string;
   exam: ExamSource;
@@ -892,71 +908,80 @@ export interface ExtractedPageResult {
   answerKeyEntries: Array<{ questionNumber: number; answer: string }>;
 }
 
-const MULTI_PYQ_PAGE_SCHEMA = {
-  type: 'OBJECT',
-  required: ['questions'],
-  properties: {
-    questions: {
-      type: 'ARRAY',
-      items: {
-        type: 'OBJECT',
-        required: ['stemMarkdown', 'format', 'chapterId', 'exam', 'difficulty', 'hasDiagram'],
-        properties: {
-          questionNumber: { type: 'INTEGER' },
-          stemMarkdown: { type: 'STRING' },
-          format: { type: 'STRING', enum: ['mcq', 'numerical'] },
-          options: {
-            type: 'ARRAY',
-            items: {
-              type: 'OBJECT',
-              required: ['key', 'markdown'],
-              properties: {
-                key: { type: 'STRING', enum: ['A', 'B', 'C', 'D'] },
-                markdown: { type: 'STRING' },
+function buildMultiPyqPageSchema(chapterOverrideId?: string | null) {
+  const pinnedChapter =
+    chapterOverrideId && CHAPTER_BY_ID[chapterOverrideId]
+      ? CHAPTER_BY_ID[chapterOverrideId]
+      : undefined;
+
+  return {
+    type: 'OBJECT',
+    required: ['questions'],
+    properties: {
+      questions: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          required: ['stemMarkdown', 'format', 'chapterId', 'exam', 'difficulty', 'hasDiagram'],
+          properties: {
+            questionNumber: { type: 'INTEGER' },
+            stemMarkdown: { type: 'STRING' },
+            format: { type: 'STRING', enum: ['mcq', 'numerical'] },
+            options: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                required: ['key', 'markdown'],
+                properties: {
+                  key: { type: 'STRING', enum: ['A', 'B', 'C', 'D'] },
+                  markdown: { type: 'STRING' },
+                },
               },
             },
-          },
-          correctOption: { type: 'STRING', enum: ['A', 'B', 'C', 'D'] },
-          numericalValue: { type: 'NUMBER' },
-          numericalUnit: { type: 'STRING' },
-          answerSource: { type: 'STRING', enum: ['printed', 'ai_verified'] },
-          chapterId: { type: 'STRING', enum: PHYSICS_CHAPTERS.map((c) => c.id) },
-          subtopic: { type: 'STRING' },
-          year: { type: 'INTEGER' },
-          shiftOrPaper: { type: 'STRING' },
-          exam: { type: 'STRING', enum: ['NEET', 'JEE_MAIN', 'JEE_ADV', 'CUSTOM'] },
-          difficulty: { type: 'STRING', enum: ['easy', 'medium', 'hard'] },
-          hasDiagram: { type: 'BOOLEAN' },
-          diagramBoxes: {
-            type: 'ARRAY',
-            items: {
-              type: 'OBJECT',
-              required: ['ymin', 'xmin', 'ymax', 'xmax'],
-              properties: {
-                ymin: { type: 'NUMBER' },
-                xmin: { type: 'NUMBER' },
-                ymax: { type: 'NUMBER' },
-                xmax: { type: 'NUMBER' },
-                caption: { type: 'STRING' },
+            correctOption: { type: 'STRING', enum: ['A', 'B', 'C', 'D'] },
+            numericalValue: { type: 'NUMBER' },
+            numericalUnit: { type: 'STRING' },
+            answerSource: { type: 'STRING', enum: ['printed', 'ai_verified'] },
+            chapterId: { type: 'STRING', enum: PHYSICS_CHAPTERS.map((c) => c.id) },
+            subtopic: pinnedChapter
+              ? { type: 'STRING', enum: pinnedChapter.subtopics }
+              : { type: 'STRING' },
+            year: { type: 'INTEGER' },
+            shiftOrPaper: { type: 'STRING' },
+            exam: { type: 'STRING', enum: ['NEET', 'JEE_MAIN', 'JEE_ADV', 'CUSTOM'] },
+            difficulty: { type: 'STRING', enum: ['easy', 'medium', 'hard'] },
+            hasDiagram: { type: 'BOOLEAN' },
+            diagramBoxes: {
+              type: 'ARRAY',
+              items: {
+                type: 'OBJECT',
+                required: ['ymin', 'xmin', 'ymax', 'xmax'],
+                properties: {
+                  ymin: { type: 'NUMBER' },
+                  xmin: { type: 'NUMBER' },
+                  ymax: { type: 'NUMBER' },
+                  xmax: { type: 'NUMBER' },
+                  caption: { type: 'STRING' },
+                },
               },
             },
           },
         },
       },
-    },
-    answerKeyEntries: {
-      type: 'ARRAY',
-      items: {
-        type: 'OBJECT',
-        required: ['questionNumber', 'answer'],
-        properties: {
-          questionNumber: { type: 'INTEGER' },
-          answer: { type: 'STRING' },
+      answerKeyEntries: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          required: ['questionNumber', 'answer'],
+          properties: {
+            questionNumber: { type: 'INTEGER' },
+            answer: { type: 'STRING' },
+          },
         },
       },
     },
-  },
-};
+  };
+}
 
 function sleepMs(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -971,11 +996,16 @@ export async function extractPyqsFromPageImageWithGemini(params: {
   mimeType: string;
   settings: AppSettings;
   defaultExam?: ExamSource;
+  chapterOverrideId?: string | null;
   signal?: AbortSignal;
   retryDelayMs?: number;
 }): Promise<ExtractedPageResult> {
   const apiKey = assertApiKey(params.settings);
   const solverModel = getEffectiveSolverModel(params.settings);
+  const pinnedChapterId =
+    params.chapterOverrideId && CHAPTER_BY_ID[params.chapterOverrideId]
+      ? params.chapterOverrideId
+      : undefined;
 
   const prompt = [
     `This image is ONE scanned/printed page from a JEE/NEET Physics previous-year-question (PYQ) paper or book. It may contain MANY questions, in one or two columns.`,
@@ -984,12 +1014,16 @@ export async function extractPyqsFromPageImageWithGemini(params: {
     `- Options labelled (1)(2)(3)(4) or (a)(b)(c)(d) map to keys A, B, C, D in order. Integer/numerical-answer questions have format "numerical" and no options.`,
     `- questionNumber: the printed number if visible.`,
     `- Skip questions that are cut off at the page edge; skip non-physics (chemistry/maths) questions.`,
-    `- Map chapterId to the best matching NCERT chapter ID from the enum.`,
+    pinnedChapterId
+      ? `- Use chapterId "${pinnedChapterId}" and choose subtopic strictly from the allowed preset subtopics listed below.`
+      : `- Map chapterId to the best matching NCERT chapter ID from the enum, and pick subtopic from that chapter's canonical preset subtopic list below (if the page shows a printed section heading, map it to the closest preset subtopic).`,
     `- hasDiagram = true only when a figure/circuit/graph/ray diagram is part of the question. Then list diagramBoxes: tight bounding boxes of ONLY the figure (not the text), normalized to a 0-1000 grid with origin at top-left as ymin, xmin, ymax, xmax. Use at most 2 boxes per question.`,
     `- If a correct answer is printed next to the question or marked, set correctOption / numericalValue and answerSource "printed". If you solve it yourself with certainty, use answerSource "ai_verified". Otherwise omit the answer.`,
     `- If the page contains an answer-key table (e.g. "1. (3)  2. (2)  3. 45"), return it in answerKeyEntries with questionNumber and the answer exactly as printed (option digit/letter or number).`,
     `- year / shiftOrPaper / exam only when printed on the page (e.g. "JEE Main 2023 24 Jan Shift 1"). Default exam: ${params.defaultExam ?? 'JEE_MAIN'}.`,
     `- If there are no questions on the page, return {"questions": []}.`,
+    ``,
+    buildPresetSubtopicsPromptBlock(pinnedChapterId),
   ].join('\n');
 
   const body = {
@@ -1006,7 +1040,7 @@ export async function extractPyqsFromPageImageWithGemini(params: {
       temperature: 0.1,
       maxOutputTokens: 16384,
       responseMimeType: 'application/json',
-      responseSchema: MULTI_PYQ_PAGE_SCHEMA,
+      responseSchema: buildMultiPyqPageSchema(pinnedChapterId),
     },
   };
 
@@ -1058,6 +1092,12 @@ export async function extractPyqsFromPageImageWithGemini(params: {
         ? (q.options ?? []).filter((o) => o && o.key && o.markdown?.trim())
         : undefined;
     if (format === 'mcq' && (!options || options.length < 2)) continue;
+    const resolvedChapterId =
+      pinnedChapterId ||
+      (q.chapterId && CHAPTER_BY_ID[q.chapterId]
+        ? q.chapterId
+        : matchChapterId(q.chapterId || q.subtopic, stem));
+    const subtopicMatch = matchSubtopic(resolvedChapterId, q.subtopic, stem);
     questions.push({
       questionNumber: typeof q.questionNumber === 'number' ? q.questionNumber : undefined,
       stemMarkdown: stem,
@@ -1069,8 +1109,9 @@ export async function extractPyqsFromPageImageWithGemini(params: {
           ? { value: q.numericalValue, tolerance: 0.05, unit: q.numericalUnit || undefined }
           : undefined,
       answerSource: q.answerSource,
-      chapterId: q.chapterId && CHAPTER_BY_ID[q.chapterId] ? q.chapterId : matchChapterId(q.chapterId, stem),
-      subtopic: q.subtopic || undefined,
+      chapterId: resolvedChapterId,
+      subtopic: subtopicMatch.subtopic || undefined,
+      originalSubtopic: subtopicMatch.originalSubtopic,
       year: typeof q.year === 'number' && q.year >= 1980 && q.year <= 2035 ? q.year : undefined,
       shiftOrPaper: q.shiftOrPaper || undefined,
       exam: q.exam || params.defaultExam || 'JEE_MAIN',
@@ -1192,14 +1233,21 @@ export async function generateCustomTestQuestionsWithGemini(
       ? `Prioritize subtopics: ${params.subtopics.join(', ')}.`
       : '';
 
+  const presetSubtopicsHint = params.chapterIds
+    .filter((id) => Boolean(CHAPTER_BY_ID[id]))
+    .map((id) => buildPresetSubtopicsPromptBlock(id))
+    .join('\n');
+
   const prompt = [
     `Generate exactly ${params.questionCount} original, mathematically double-checked ${EXAM_LABELS[params.examTarget]} Physics questions.`,
     `Target Chapters (use these exact chapterId values): ${chapterSummary}.`,
     subtopicLine,
+    presetSubtopicsHint,
     `Difficulty: ${params.difficulty === 'exam_mix' ? 'Realistic exam mix (Easy, Medium, Hard)' : params.difficulty}.`,
     `Cognitive Skill Focus: ${focusSummary}.`,
     `Rules:`,
     `- For NEET, use 100% 4-option MCQs. For JEE Main / JEE Adv, primarily 4-option MCQs with up to 25% numerical-answer questions.`,
+    `- Set each question's subtopic to one of the exact preset subtopics listed above for its chapterId.`,
     `- Double-check every calculation and ensure exactly one option matches the verified numerical result.`,
     `- Use clean Markdown + LaTeX ($...$ inline, $$...$$ display).`,
     `- If diagram_graph is requested or helpful, include a crisp dark-mode inline SVG (viewBox="0 0 360 220", #111318 background, high-contrast strokes) in diagramSvg plus diagramCaption.`,
@@ -1247,13 +1295,21 @@ export async function generateCustomTestQuestionsWithGemini(
         ]
       : undefined;
 
+    const resolvedChapterId = CHAPTER_BY_ID[item.chapterId]
+      ? item.chapterId
+      : params.chapterIds[0] || 'laws-of-motion';
+    const subtopicMatch = matchSubtopic(
+      resolvedChapterId,
+      item.subtopic,
+      item.stemMarkdown.trim(),
+    );
+
     validQuestions.push({
       id: `ai-gen-${stamp}-${index}`,
       exam: 'AI_GENERATED',
-      chapterId: CHAPTER_BY_ID[item.chapterId]
-        ? item.chapterId
-        : params.chapterIds[0] || 'laws-of-motion',
-      subtopic: item.subtopic || undefined,
+      chapterId: resolvedChapterId,
+      subtopic: subtopicMatch.subtopic || undefined,
+      originalSubtopic: subtopicMatch.originalSubtopic,
       format: isNumerical ? 'numerical' : 'mcq',
       difficulty: item.difficulty || 'medium',
       focusTags: item.focusTags?.length

@@ -1,5 +1,9 @@
 import { CHAPTER_BY_ID, matchChapterId } from '../data/physicsCatalog';
 import {
+  autocategorizeImportedSubtopics,
+  type SubtopicMappingSummary,
+} from '../data/subtopicMatcher';
+import {
   DifficultyLevel,
   ExamSource,
   OptionKey,
@@ -18,6 +22,8 @@ export interface ImportParseResult {
   skippedDuplicates: number;
   skippedInvalid: number;
   warnings: string[];
+  subtopicMappings: SubtopicMappingSummary[];
+  recategorizedCount: number;
 }
 
 const OPTION_KEYS: OptionKey[] = ['A', 'B', 'C', 'D'];
@@ -111,6 +117,28 @@ function extractOptions(record: Record<string, unknown>): QuestionOption[] | und
   return flatOptions.length >= 2 ? flatOptions : undefined;
 }
 
+function extractRawSubtopic(
+  record: Record<string, unknown>,
+  hasExplicitChapter: boolean,
+): string | undefined {
+  const candidates = [
+    record.subtopic,
+    record.sub_topic,
+    record.subTopic,
+    record.section,
+    record.subSection,
+    record.subsection,
+    record.category,
+    ...(hasExplicitChapter ? [record.topic] : []),
+  ];
+  for (const value of candidates) {
+    if (typeof value === 'string' && value.trim()) {
+      return value.trim();
+    }
+  }
+  return undefined;
+}
+
 function normalizeRecordToQuestion(
   record: Record<string, unknown>,
   index: number,
@@ -170,14 +198,19 @@ function normalizeRecordToQuestion(
     return null;
   }
 
-  const rawChapter =
+  const explicitChapter =
     typeof record.chapterId === 'string' && record.chapterId.trim()
       ? record.chapterId.trim()
-      : typeof record.chapter === 'string'
+      : typeof record.chapter === 'string' && record.chapter.trim()
         ? record.chapter.trim()
-        : typeof record.topic === 'string'
-          ? record.topic.trim()
-          : undefined;
+        : undefined;
+
+  const rawSubtopic = extractRawSubtopic(record, Boolean(explicitChapter));
+  const rawChapter =
+    explicitChapter ??
+    (typeof record.topic === 'string' && record.topic.trim()
+      ? record.topic.trim()
+      : rawSubtopic);
 
   const chapterId =
     defaults.chapterId && CHAPTER_BY_ID[defaults.chapterId]
@@ -209,10 +242,7 @@ function normalizeRecordToQuestion(
           ? record.shift.trim()
           : undefined,
     chapterId,
-    subtopic:
-      typeof record.subtopic === 'string' && record.subtopic.trim()
-        ? record.subtopic.trim()
-        : undefined,
+    subtopic: rawSubtopic,
     format,
     difficulty: normalizeDifficulty(record.difficulty),
     stemMarkdown,
@@ -235,7 +265,8 @@ function normalizeRecordToQuestion(
 
 /**
  * Parses a JSON array (or `{ questions: [...] }` envelope) of JEE/NEET questions,
- * auto-mapping chapters and skipping duplicates against existingQuestions.
+ * auto-mapping chapters, batch-clustering imported subtopics into canonical preset
+ * subtopics, and skipping duplicates against existingQuestions.
  */
 export function parseImportedQuestionsJson(
   rawJson: string,
@@ -268,7 +299,7 @@ export function parseImportedQuestionsJson(
   );
   const seenIds = new Set(existingQuestions.map((q) => q.id));
 
-  const questions: PhysicsQuestion[] = [];
+  const parsedQuestions: PhysicsQuestion[] = [];
   const warnings: string[] = [];
   let skippedDuplicates = 0;
   let skippedInvalid = 0;
@@ -295,10 +326,21 @@ export function parseImportedQuestionsJson(
     }
     seenIds.add(normalized.id);
     seenFingerprints.add(fp);
-    questions.push(normalized);
+    parsedQuestions.push(normalized);
   });
 
-  return { questions, skippedDuplicates, skippedInvalid, warnings };
+  const categorized = autocategorizeImportedSubtopics(parsedQuestions, {
+    preserveExistingExact: false,
+  });
+
+  return {
+    questions: categorized.questions,
+    skippedDuplicates,
+    skippedInvalid,
+    warnings,
+    subtopicMappings: categorized.mappings,
+    recategorizedCount: categorized.recategorizedCount,
+  };
 }
 
 /**

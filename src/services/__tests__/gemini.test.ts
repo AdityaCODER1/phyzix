@@ -519,4 +519,63 @@ describe('Gemini service & model presets', () => {
     expect(result.questions[1].numericalAnswer).toMatchObject({ value: 12, unit: 'm/s' });
     expect(result.answerKeyEntries).toEqual([{ questionNumber: 9, answer: '(2)' }]);
   });
+
+  it('constrains subtopic enum when chapterOverrideId is pinned and snaps non-preset subtopics to presets', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          candidates: [
+            {
+              finishReason: 'STOP',
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      questions: [
+                        {
+                          questionNumber: 1,
+                          stemMarkdown: 'Two blocks hang from an Atwood pulley.',
+                          format: 'mcq',
+                          options: [
+                            { key: 'A', markdown: '10 N' },
+                            { key: 'B', markdown: '20 N' },
+                          ],
+                          chapterId: 'laws-of-motion',
+                          subtopic: 'Atwood Machine Problems',
+                          exam: 'JEE_MAIN',
+                          difficulty: 'medium',
+                          hasDiagram: false,
+                        },
+                      ],
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await extractPyqsFromPageImageWithGemini({
+      base64: 'AAAA',
+      mimeType: 'image/jpeg',
+      settings: { ...DEFAULT_APP_SETTINGS, geminiApiKey: 'AIza-test' },
+      defaultExam: 'JEE_MAIN',
+      chapterOverrideId: 'laws-of-motion',
+    });
+
+    const reqBody = JSON.parse(
+      (fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body as string,
+    );
+    const subtopicSchema =
+      reqBody.generationConfig.responseSchema.properties.questions.items.properties.subtopic;
+    expect(subtopicSchema.enum).toContain('Pulley & Constraint Relations');
+    expect(subtopicSchema.enum).toContain('Friction & Inclined Planes');
+
+    expect(result.questions[0].subtopic).toBe('Pulley & Constraint Relations');
+    expect(result.questions[0].originalSubtopic).toBe('Atwood Machine Problems');
+  });
 });

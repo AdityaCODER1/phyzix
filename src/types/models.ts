@@ -47,6 +47,7 @@ export interface PhysicsQuestion {
   shiftOrPaper?: string;
   chapterId: string;
   subtopic?: string;
+  originalSubtopic?: string;
   format: QuestionFormat;
   difficulty: DifficultyLevel;
   focusTags?: CognitiveFocus[];

@@ -268,4 +268,55 @@ describe('importPyqsFromPdfFiles', () => {
     expect(result.errors.join(' ')).toMatch(/API key invalid/);
     expect(call).toBe(2);
   });
+
+  it('auto-categorizes similarly named printed PDF sections into preset subtopics across pages', async () => {
+    pdfState.numPages = 2;
+    const sectionPages = [
+      {
+        questions: [
+          {
+            ...MCQ(1, 'Find the ratio of accelerations of the two connected masses.'),
+            subtopic: 'Section 2: Connected Two-Body Systems',
+          },
+        ],
+      },
+      {
+        questions: [
+          {
+            ...MCQ(2, 'Two blocks of mass 3 kg and 5 kg hang from a light Atwood pulley string constraint.'),
+            subtopic: 'Connected Two Body Systems',
+          },
+          {
+            ...MCQ(3, 'A 4 kg block slides down a rough incline with coefficient of friction 0.25.'),
+            subtopic: 'Static & Kinetic Friction',
+          },
+        ],
+      },
+    ];
+    let call = 0;
+    vi.stubGlobal('fetch', vi.fn(async () => geminiReply(sectionPages[call++])));
+
+    const result = await importPyqsFromPdfFiles({
+      files: [pdfFile()],
+      settings,
+      defaultExam: 'JEE_MAIN',
+      existingQuestions: [],
+    });
+
+    expect(result.stats.imported).toBe(3);
+    expect(result.stats.subtopicsMapped).toBe(3);
+    expect(result.subtopicMappings.length).toBeGreaterThanOrEqual(2);
+
+    const stored = await phyzixDb.getAllQuestions();
+    const q1 = stored.find((q) => q.stemMarkdown.includes('ratio of accelerations'))!;
+    const q2 = stored.find((q) => q.stemMarkdown.includes('Atwood pulley'))!;
+    const q3 = stored.find((q) => q.stemMarkdown.includes('rough incline'))!;
+
+    // Page 1 question refined via cross-page section consensus with Page 2!
+    expect(q1.subtopic).toBe('Pulley & Constraint Relations');
+    expect(q1.originalSubtopic).toBe('Section 2: Connected Two-Body Systems');
+    expect(q2.subtopic).toBe('Pulley & Constraint Relations');
+    expect(q3.subtopic).toBe('Friction & Inclined Planes');
+    expect(q3.originalSubtopic).toBe('Static & Kinetic Friction');
+  });
 });

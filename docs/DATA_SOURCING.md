@@ -72,3 +72,12 @@ Push to `main`, and GitHub Actions automatically bundles and deploys the pack wi
 The **Photo** tab has the same *Direct Import* mode (on by default) for single screenshots that contain several PYQs; switch it off to review one scanned question as a draft first.
 
 > pdf.js and its worker are loaded lazily only when you import a PDF, and cached by the service worker for offline re-use.
+
+---
+
+## 5. Automatic Subtopic Categorization
+
+Every imported question (from PDFs, Photo OCR, JSON/CSV columns like `subtopic`/`sub_topic`/`section`/`category`, or AI-generated tests) is automatically mapped onto Phyzix's canonical preset subtopics for its chapter so it immediately appears under the subtopic filter chips in **Solve**:
+
+- **Section-Consensus Clustering:** Similarly named imported sections within a chapter (for example, `"Section 2: Block on Block Friction"` and `"Static & Kinetic Friction"`) are clustered together and mapped consistently using both label similarity/physics aliases and aggregated question-stem evidence.
+- **Already-Imported Banks:** Existing local IndexedDB questions and restored JSON backups with non-preset subtopics are upgraded automatically on load (preserving the original imported label in `originalSubtopic` for search), and you can re-verify anytime via **Library → Re-categorize Subtopics**.

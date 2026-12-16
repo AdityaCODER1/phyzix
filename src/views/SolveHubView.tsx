@@ -73,6 +73,8 @@ export function SolveHubView({
         return (
           q.stemMarkdown.toLowerCase().includes(trimmed) ||
           (q.subtopic && q.subtopic.toLowerCase().includes(trimmed)) ||
+          (q.originalSubtopic &&
+            q.originalSubtopic.toLowerCase().includes(trimmed)) ||
           (ch && ch.title.toLowerCase().includes(trimmed)) ||
           EXAM_LABELS[q.exam].toLowerCase().includes(trimmed)
         );

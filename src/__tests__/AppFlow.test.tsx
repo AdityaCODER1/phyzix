@@ -331,12 +331,33 @@ describe('Phyzix End-to-End App Flows', () => {
     });
   }, 20000);
 
-  it('imports a multi-PYQ scanned PDF directly and opens extracted questions with cropped figures in Solve', async () => {
+  it('imports a multi-PYQ scanned PDF directly, auto-categorizes pre-existing and newly imported subtopics, and filters by preset chips in Solve', async () => {
     const user = userEvent.setup();
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
       fillRect: () => {},
       fillStyle: '',
     } as unknown as CanvasRenderingContext2D);
+
+    // Seed an already-imported legacy question with a non-preset subtopic before app startup
+    await phyzixDb.putQuestions([
+      {
+        id: 'legacy-pre-imported-1',
+        exam: 'JEE_MAIN',
+        year: 2022,
+        chapterId: 'laws-of-motion',
+        subtopic: 'Section 3: Static & Kinetic Friction',
+        format: 'mcq',
+        difficulty: 'medium',
+        stemMarkdown: 'Legacy imported block on rough incline with friction $\\mu = 0.3$.',
+        options: [
+          { key: 'A', markdown: '10 N' },
+          { key: 'B', markdown: '15 N' },
+        ],
+        correctOption: 'A',
+        createdAt: '2026-01-01T00:00:00Z',
+        sourcePack: 'pdf-import:old-sheet.pdf',
+      },
+    ]);
 
     let pdfPageCall = 0;
     const pdfPageResponses = [
@@ -354,7 +375,7 @@ describe('Phyzix End-to-End App Flows', () => {
               { key: 'D', markdown: '$2.45\\text{ mm}$' },
             ],
             chapterId: 'units-measurements',
-            subtopic: 'Vernier Callipers & Screw Gauge',
+            subtopic: 'Section 4: Screw Gauge & Vernier Calliper',
             exam: 'JEE_MAIN',
             year: 2024,
             difficulty: 'medium',
@@ -374,6 +395,7 @@ describe('Phyzix End-to-End App Flows', () => {
               { key: 'D', markdown: '$M^2LT^{-1}$' },
             ],
             chapterId: 'units-measurements',
+            subtopic: 'Dimensions & SI Units',
             exam: 'JEE_MAIN',
             year: 2024,
             difficulty: 'easy',
@@ -425,8 +447,18 @@ describe('Phyzix End-to-End App Flows', () => {
       expect(screen.getByText(/4\. Laws of Motion/i)).toBeInTheDocument();
     });
 
-    // Save Gemini key in Library and open Import Center (defaults to PDF tab)
+    // Verify pre-existing IndexedDB question was auto-categorized on startup without data loss
+    const upgradedLegacy = await phyzixDb.getQuestion('legacy-pre-imported-1');
+    expect(upgradedLegacy?.subtopic).toBe('Friction & Inclined Planes');
+    expect(upgradedLegacy?.originalSubtopic).toBe('Section 3: Static & Kinetic Friction');
+
+    // Save Gemini key in Library, test Re-categorize button, and open Import Center (defaults to PDF tab)
     await user.click(screen.getByRole('button', { name: /Library/i }));
+    await user.click(screen.getByRole('button', { name: /Re-categorize Subtopics/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/aligned to preset subtopics/i)).toBeInTheDocument();
+    });
+
     await user.type(screen.getByLabelText(/Gemini API Key/i), 'AIza-pdf-e2e-key');
     await user.click(screen.getByRole('button', { name: /Open Import Center/i }));
 
@@ -443,8 +475,10 @@ describe('Phyzix End-to-End App Flows', () => {
     expect(screen.getByText('2 Imported')).toBeInTheDocument();
     expect(screen.getByText('1 Figures')).toBeInTheDocument();
     expect(screen.getByText('2 Keys')).toBeInTheDocument();
+    expect(screen.getByText('2 Subtopics Mapped')).toBeInTheDocument();
+    expect(screen.getByText(/Auto-Categorized Subtopics/i)).toBeInTheDocument();
 
-    // Close Import Center -> open Solve -> Units & Measurements -> verify cropped figure + answer key
+    // Close Import Center -> open Solve -> Units & Measurements -> filter by preset subtopic chip
     await user.click(screen.getByRole('button', { name: /Close Import Center/i }));
     await user.click(screen.getByRole('button', { name: /^Solve$/i }));
     await user.click(screen.getByText(/1\. Units & Measurements/i));
@@ -452,6 +486,13 @@ describe('Phyzix End-to-End App Flows', () => {
     await waitFor(() => {
       expect(screen.getByText(/Question 1 of 2/i)).toBeInTheDocument();
     });
+
+    // Click the preset subtopic chip to confirm the imported non-preset subtopic landed inside it!
+    await user.click(screen.getByRole('button', { name: /Vernier Callipers & Screw Gauge · 1/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Question 1 of 1/i)).toBeInTheDocument();
+    });
+
     expect(screen.getByText(/Screw gauge reading/i)).toBeInTheDocument();
     await waitFor(() => {
       const diagramImg = container.querySelector('.diagram-stage img') as HTMLImageElement | null;

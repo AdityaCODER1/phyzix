@@ -73,6 +73,16 @@ export function ChapterSolverView({
     [questions, chapterId],
   );
 
+  const subtopicCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const q of chapterQuestions) {
+      if (q.subtopic) {
+        counts[q.subtopic] = (counts[q.subtopic] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }, [chapterQuestions]);
+
   const filteredQuestions = useMemo(() => {
     return chapterQuestions.filter((q) => {
       if (subtopicFilter !== 'all' && q.subtopic !== subtopicFilter) {
@@ -213,16 +223,20 @@ export function ChapterSolverView({
           >
             All Subtopics
           </button>
-          {chapter.subtopics.map((st) => (
-            <button
-              key={st}
-              type="button"
-              className={`chip ${subtopicFilter === st ? 'active' : ''}`}
-              onClick={() => setSubtopicFilter(st)}
-            >
-              {st}
-            </button>
-          ))}
+          {chapter.subtopics.map((st) => {
+            const count = subtopicCounts[st] ?? 0;
+            return (
+              <button
+                key={st}
+                type="button"
+                className={`chip ${subtopicFilter === st ? 'active' : ''}`}
+                onClick={() => setSubtopicFilter(st)}
+              >
+                {st}
+                {count > 0 ? ` · ${count}` : ''}
+              </button>
+            );
+          })}
         </div>
       )}
 
@@ -321,7 +335,16 @@ export function ChapterSolverView({
                 {activeQuestion.difficulty.toUpperCase()}
               </span>
               {activeQuestion.subtopic && (
-                <span className="badge">{activeQuestion.subtopic}</span>
+                <span
+                  className="badge"
+                  title={
+                    activeQuestion.originalSubtopic
+                      ? `Imported section: ${activeQuestion.originalSubtopic}`
+                      : undefined
+                  }
+                >
+                  {activeQuestion.subtopic}
+                </span>
               )}
             </div>
 
