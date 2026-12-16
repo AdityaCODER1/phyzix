@@ -176,7 +176,7 @@ export function LibraryView({
           onClick={onOpenImportCenter}
         >
           <FileUp size={16} />
-          Open Import Center (JSON / CSV · OCR · Manual)
+          Open Import Center (PDF · Photo · JSON · Manual)
         </button>
       </section>
 

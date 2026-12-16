@@ -8,6 +8,38 @@ import { phyzixDb } from '../services/db';
 import { SAMPLE_JEE_TEMPLATE_JSON } from '../services/importers';
 import { CUSTOM_MODEL_SENTINEL } from '../types/models';
 
+vi.mock('pdfjs-dist/build/pdf.worker.min.mjs?url', () => ({ default: 'mock-worker.mjs' }));
+vi.mock('pdfjs-dist', () => ({
+  GlobalWorkerOptions: { workerSrc: '' },
+  getDocument: () => ({
+    promise: Promise.resolve({
+      numPages: 2,
+      getPage: async () => ({
+        getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale }),
+        render: () => ({ promise: Promise.resolve() }),
+      }),
+      destroy: async () => {},
+    }),
+  }),
+}));
+vi.mock('../utils/imageCompression', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../utils/imageCompression')>();
+  return {
+    ...actual,
+    canvasToPageJpegPayload: async () => ({
+      blob: new Blob(['pdf-page'], { type: 'image/jpeg' }),
+      mimeType: 'image/jpeg',
+      base64: 'cGRmLXBhZ2U=',
+    }),
+    cropDiagramFromCanvas: async () => ({
+      blob: new Blob(['cropped-diagram'], { type: 'image/jpeg' }),
+      mimeType: 'image/jpeg',
+      width: 320,
+      height: 200,
+    }),
+  };
+});
+
 const TINY_PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO7+8X8AAAAASUVORK5CYII=';
 
@@ -178,6 +210,7 @@ describe('Phyzix End-to-End App Flows', () => {
 
     // 2. Upload a JEE JSON file via Import Center
     await user.click(screen.getByRole('button', { name: /Open Import Center/i }));
+    await user.click(screen.getByRole('tab', { name: /JSON/i }));
     const fileInput = document.getElementById('import-file-input') as HTMLInputElement;
     const jsonFile = new File([SAMPLE_JEE_TEMPLATE_JSON], 'jee-2024.json', {
       type: 'application/json',
@@ -296,5 +329,144 @@ describe('Phyzix End-to-End App Flows', () => {
     await waitFor(() => {
       expect(screen.getByText(/AI Custom Test/i)).toBeInTheDocument();
     });
+  }, 20000);
+
+  it('imports a multi-PYQ scanned PDF directly and opens extracted questions with cropped figures in Solve', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      fillRect: () => {},
+      fillStyle: '',
+    } as unknown as CanvasRenderingContext2D);
+
+    let pdfPageCall = 0;
+    const pdfPageResponses = [
+      {
+        questions: [
+          {
+            questionNumber: 1,
+            stemMarkdown:
+              'A screw gauge with pitch $1\\text{ mm}$ and $100$ circular divisions reads the diameter shown in the figure.',
+            format: 'mcq',
+            options: [
+              { key: 'A', markdown: '$2.15\\text{ mm}$' },
+              { key: 'B', markdown: '$2.25\\text{ mm}$' },
+              { key: 'C', markdown: '$2.35\\text{ mm}$' },
+              { key: 'D', markdown: '$2.45\\text{ mm}$' },
+            ],
+            chapterId: 'units-measurements',
+            subtopic: 'Vernier Callipers & Screw Gauge',
+            exam: 'JEE_MAIN',
+            year: 2024,
+            difficulty: 'medium',
+            hasDiagram: true,
+            diagramBoxes: [
+              { ymin: 120, xmin: 100, ymax: 340, xmax: 460, caption: 'Screw gauge reading' },
+            ],
+          },
+          {
+            questionNumber: 2,
+            stemMarkdown: 'The dimensional formula of Planck constant $h$ is',
+            format: 'mcq',
+            options: [
+              { key: 'A', markdown: '$ML^2T^{-1}$' },
+              { key: 'B', markdown: '$MLT^{-1}$' },
+              { key: 'C', markdown: '$ML^2T^{-2}$' },
+              { key: 'D', markdown: '$M^2LT^{-1}$' },
+            ],
+            chapterId: 'units-measurements',
+            exam: 'JEE_MAIN',
+            year: 2024,
+            difficulty: 'easy',
+            hasDiagram: false,
+            diagramBoxes: [],
+          },
+        ],
+      },
+      {
+        questions: [],
+        answerKeyEntries: [
+          { questionNumber: 1, answer: '(2)' },
+          { questionNumber: 2, answer: '(1)' },
+        ],
+      },
+    ];
+
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.endsWith('manifest.json')) {
+        return { ok: true, status: 200, json: async () => starterManifestData } as Response;
+      }
+      if (url.endsWith('starter-pyqs.json')) {
+        return { ok: true, status: 200, json: async () => starterPyqsData } as Response;
+      }
+      if (url.includes('generativelanguage.googleapis.com')) {
+        const payload = pdfPageResponses[Math.min(pdfPageCall++, pdfPageResponses.length - 1)];
+        return {
+          ok: true,
+          status: 200,
+          text: async () =>
+            JSON.stringify({
+              candidates: [
+                {
+                  finishReason: 'STOP',
+                  content: { parts: [{ text: JSON.stringify(payload) }] },
+                },
+              ],
+            }),
+        } as Response;
+      }
+      throw new Error(`Unexpected fetch URL in PDF E2E test: ${url}`);
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { container } = render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText(/4\. Laws of Motion/i)).toBeInTheDocument();
+    });
+
+    // Save Gemini key in Library and open Import Center (defaults to PDF tab)
+    await user.click(screen.getByRole('button', { name: /Library/i }));
+    await user.type(screen.getByLabelText(/Gemini API Key/i), 'AIza-pdf-e2e-key');
+    await user.click(screen.getByRole('button', { name: /Open Import Center/i }));
+
+    expect(screen.getByRole('tab', { name: /PDF/i })).toHaveAttribute('aria-selected', 'true');
+    const pdfInput = document.getElementById('pdf-file-input') as HTMLInputElement;
+    const pdfFile = new File([new Uint8Array([37, 80, 68, 70])], 'jee-units-scan.pdf', {
+      type: 'application/pdf',
+    });
+    await user.upload(pdfInput, pdfFile);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Import complete/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText('2 Imported')).toBeInTheDocument();
+    expect(screen.getByText('1 Figures')).toBeInTheDocument();
+    expect(screen.getByText('2 Keys')).toBeInTheDocument();
+
+    // Close Import Center -> open Solve -> Units & Measurements -> verify cropped figure + answer key
+    await user.click(screen.getByRole('button', { name: /Close Import Center/i }));
+    await user.click(screen.getByRole('button', { name: /^Solve$/i }));
+    await user.click(screen.getByText(/1\. Units & Measurements/i));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Question 1 of 2/i)).toBeInTheDocument();
+    });
+    expect(screen.getByText(/Screw gauge reading/i)).toBeInTheDocument();
+    await waitFor(() => {
+      const diagramImg = container.querySelector('.diagram-stage img') as HTMLImageElement | null;
+      expect(diagramImg).toBeTruthy();
+      expect(diagramImg?.src).toMatch(/^blob:/);
+    });
+
+    // Option B (reconciled from Page 2 answer key '(2)') should grade as Correct!
+    const optionButtons = Array.from(
+      container.querySelectorAll('.option-card'),
+    ) as HTMLButtonElement[];
+    const optionB = optionButtons.find((btn) => btn.textContent?.includes('2.25'));
+    expect(optionB).toBeDefined();
+    await user.click(optionB!);
+    await user.click(screen.getByRole('button', { name: /Check Answer/i }));
+    expect(screen.getByText(/Correct!/i)).toBeInTheDocument();
   }, 20000);
 });

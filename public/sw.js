@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'phyzix-cache-v1';
+const CACHE_VERSION = 'phyzix-cache-v2';
 const APP_SHELL_CACHE = `${CACHE_VERSION}-shell`;
 const ASSET_CACHE = `${CACHE_VERSION}-assets`;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
@@ -152,7 +152,7 @@ self.addEventListener('fetch', (event) => {
   if (
     relPath.startsWith('assets/') ||
     relPath.startsWith('icons/') ||
-    /\.(woff2?|ttf|js|css|png|svg)$/i.test(relPath)
+    /\.(woff2?|ttf|m?js|css|png|svg)$/i.test(relPath)
   ) {
     event.respondWith(cacheFirst(request, ASSET_CACHE));
   }

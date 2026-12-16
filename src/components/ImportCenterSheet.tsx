@@ -1,11 +1,13 @@
-import { ChangeEvent, useState } from 'react';
+import { ChangeEvent, useRef, useState } from 'react';
 import {
   Camera,
   CheckCircle2,
   Download,
+  FileText,
   FileUp,
   Loader2,
   PenLine,
+  Square,
   Upload,
 } from 'lucide-react';
 import { CHAPTER_BY_ID, PHYSICS_CHAPTERS } from '../data/physicsCatalog';
@@ -14,6 +16,12 @@ import {
   extractPyqFromImageWithGemini,
   VisionOcrExtractedQuestion,
 } from '../services/gemini';
+import {
+  importMultiPyqsFromImageFiles,
+  importPyqsFromPdfFiles,
+  type PdfImportProgress,
+  type PdfImportStats,
+} from '../services/pdfImporter';
 import {
   ImportParseResult,
   parseImportedQuestionsCsv,
@@ -33,7 +41,29 @@ import { compressImageForUpload } from '../utils/imageCompression';
 import { BottomSheet } from './BottomSheet';
 import { RichMathMarkdown } from './RichMathMarkdown';
 
-type ImportTab = 'file' | 'ocr' | 'manual';
+type ImportTab = 'pdf' | 'ocr' | 'file' | 'manual';
+
+interface DirectImportRun {
+  active: boolean;
+  finished: boolean;
+  aborted: boolean;
+  label: string;
+  progress: PdfImportProgress | null;
+  stats: PdfImportStats | null;
+  errors: string[];
+  preview: PhysicsQuestion[];
+}
+
+const IDLE_RUN: DirectImportRun = {
+  active: false,
+  finished: false,
+  aborted: false,
+  label: '',
+  progress: null,
+  stats: null,
+  errors: [],
+  preview: [],
+};
 
 interface PendingOcrDraft {
   id: string;
@@ -62,7 +92,13 @@ export function ImportCenterSheet({
   onImportedQuestions,
   onRequireApiKey,
 }: ImportCenterSheetProps) {
-  const [activeTab, setActiveTab] = useState<ImportTab>('file');
+  const [activeTab, setActiveTab] = useState<ImportTab>('pdf');
+
+  // Tab 0/Photo: direct multi-PYQ import (PDF pages or photos) streamed into IndexedDB
+  const [pageRange, setPageRange] = useState<string>('');
+  const [directPhoto, setDirectPhoto] = useState<boolean>(true);
+  const [run, setRun] = useState<DirectImportRun>(IDLE_RUN);
+  const abortRef = useRef<AbortController | null>(null);
 
   // Tab 1: File JSON / CSV
   const [defaultExam, setDefaultExam] = useState<ExamSource>('JEE_MAIN');
@@ -187,9 +223,92 @@ export function ImportCenterSheet({
     }
   };
 
+  const runDirectImport = async (
+    kind: 'pdf' | 'photo',
+    files: File[],
+    activeSettings: AppSettings,
+  ) => {
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setRun({ ...IDLE_RUN, active: true, label: kind === 'pdf' ? 'PDF import' : 'Photo import' });
+
+    const common = {
+      files,
+      settings: activeSettings,
+      defaultExam,
+      chapterOverrideId: overrideChapterId || null,
+      existingQuestions,
+      signal: controller.signal,
+      onProgress: (progress: PdfImportProgress) =>
+        setRun((prev) => ({ ...prev, progress, stats: progress.stats })),
+      onQuestionsBatchImported: async (batch: PhysicsQuestion[]) => {
+        await onImportedQuestions(batch);
+        setRun((prev) => ({
+          ...prev,
+          preview: [
+            ...batch.filter((q) => !prev.preview.some((p) => p.id === q.id)),
+            ...prev.preview.filter((p) => !batch.some((q) => q.id === p.id)),
+          ].slice(0, 4),
+        }));
+      },
+    };
+
+    try {
+      const result =
+        kind === 'pdf'
+          ? await importPyqsFromPdfFiles({ ...common, pageRangeSpec: pageRange })
+          : await importMultiPyqsFromImageFiles(common);
+      setRun((prev) => ({
+        ...prev,
+        active: false,
+        finished: true,
+        aborted: result.aborted,
+        stats: result.stats,
+        errors: result.errors,
+      }));
+    } catch (err) {
+      setRun((prev) => ({
+        ...prev,
+        active: false,
+        finished: true,
+        errors: [err instanceof Error ? err.message : 'Import failed.'],
+      }));
+    } finally {
+      abortRef.current = null;
+    }
+  };
+
+  const handlePdfFileSelect = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? []).filter(
+      (f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'),
+    );
+    event.target.value = '';
+    if (files.length === 0) return;
+    if (!settings.geminiApiKey.trim()) {
+      onRequireApiKey((updated) => {
+        void runDirectImport('pdf', files, updated);
+      });
+      return;
+    }
+    void runDirectImport('pdf', files, settings);
+  };
+
+  const handleStopImport = () => abortRef.current?.abort();
+
   const handleOcrFileSelect = (event: ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files ?? []);
     if (files.length === 0) return;
+    if (directPhoto) {
+      event.target.value = '';
+      if (!settings.geminiApiKey.trim()) {
+        onRequireApiKey((updated) => {
+          void runDirectImport('photo', files, updated);
+        });
+        return;
+      }
+      void runDirectImport('photo', files, settings);
+      return;
+    }
     if (!settings.geminiApiKey.trim()) {
       onRequireApiKey((updated) => {
         void runVisionOcrFiles(files, updated);
@@ -335,23 +454,110 @@ export function ImportCenterSheet({
 
   const selectedChapter = CHAPTER_BY_ID[manualChapterId];
 
+  const renderRunCard = () => {
+    if (!run.active && !run.finished) return null;
+    const pg = run.progress;
+    const pct =
+      pg && pg.pageCountInRange > 0
+        ? Math.round(
+            (((pg.fileIndex * pg.pageCountInRange +
+              (run.active ? pg.pageOrdinal - 1 : pg.pageOrdinal)) /
+              (pg.fileCount * pg.pageCountInRange)) *
+              100),
+          )
+        : run.finished
+          ? 100
+          : 0;
+    const st = run.stats;
+    return (
+      <div className="ios-card-elevated stack-sm" aria-live="polite" data-testid="direct-import-card">
+        <div className="row-between">
+          <strong style={{ fontSize: 13 }}>
+            {run.active
+              ? pg
+                ? `${pg.fileName}`
+                : 'Preparing…'
+              : run.aborted
+                ? 'Import stopped'
+                : 'Import complete'}
+          </strong>
+          {run.active ? (
+            <button type="button" className="btn btn-sm btn-coral" onClick={handleStopImport}>
+              <Square size={12} />
+              Stop
+            </button>
+          ) : (
+            <CheckCircle2 size={16} color="var(--accent-green)" />
+          )}
+        </div>
+        {run.active && pg && (
+          <div className="field-help" style={{ margin: 0 }}>
+            Page {pg.pageOrdinal} of {pg.pageCountInRange}
+            {pg.fileCount > 1 ? ` · File ${pg.fileIndex + 1} of ${pg.fileCount}` : ''}
+            {pg.message ? ` · ${pg.message}` : ''}
+          </div>
+        )}
+        <div className="progress-track">
+          <div className="progress-fill green" style={{ width: `${Math.min(100, pct)}%` }} />
+        </div>
+        {st && (
+          <div className="meta-row">
+            <span className="badge badge-green">{st.imported} Imported</span>
+            <span className="badge badge-blue">{st.diagramsCropped} Figures</span>
+            <span className="badge badge-teal">{st.answerKeysMatched} Keys</span>
+            {st.duplicatesSkipped > 0 && (
+              <span className="badge badge-amber">{st.duplicatesSkipped} Dupes</span>
+            )}
+            {st.pagesFailed > 0 && <span className="badge badge-coral">{st.pagesFailed} Failed</span>}
+          </div>
+        )}
+        {run.preview.map((q) => (
+          <div
+            key={q.id}
+            style={{
+              fontSize: 12,
+              color: 'var(--text-secondary)',
+              borderTop: '1px solid var(--border-hairline)',
+              paddingTop: 6,
+            }}
+          >
+            <strong style={{ color: 'var(--accent-teal)' }}>
+              {CHAPTER_BY_ID[q.chapterId]?.shortTitle ?? q.chapterId}
+            </strong>{' '}
+            · {q.stemMarkdown.replace(/\$/g, '').slice(0, 80)}…
+          </div>
+        ))}
+        {run.errors.slice(0, 3).map((e) => (
+          <div key={e} className="status-banner error">
+            {e}
+          </div>
+        ))}
+        {run.finished && !run.active && st && st.imported > 0 && (
+          <div className="field-help" style={{ margin: 0 }}>
+            Added to your bank — open Solve to start practising.
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <BottomSheet
       isOpen={isOpen}
       title="Import Center"
-      subtitle="Add JEE/NEET banks, scan PYQ screenshots, or compose manually"
+      subtitle="Import PYQ PDFs, photos, JSON/CSV banks, or compose manually"
       onClose={onClose}
     >
-      <div className="segmented-control" role="tablist" aria-label="Import modes">
+      <div className="segmented-control segmented-control-compact" role="tablist" aria-label="Import modes">
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === 'file'}
-          className={`segmented-btn ${activeTab === 'file' ? 'active' : ''}`}
-          onClick={() => setActiveTab('file')}
+          aria-selected={activeTab === 'pdf'}
+          className={`segmented-btn ${activeTab === 'pdf' ? 'active' : ''}`}
+          onClick={() => setActiveTab('pdf')}
         >
-          <FileUp size={14} />
-          JSON / CSV
+          <FileText size={14} />
+          PDF
         </button>
         <button
           type="button"
@@ -361,7 +567,17 @@ export function ImportCenterSheet({
           onClick={() => setActiveTab('ocr')}
         >
           <Camera size={14} />
-          Scan Photo
+          Photo
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'file'}
+          className={`segmented-btn ${activeTab === 'file' ? 'active' : ''}`}
+          onClick={() => setActiveTab('file')}
+        >
+          <FileUp size={14} />
+          JSON
         </button>
         <button
           type="button"
@@ -374,6 +590,92 @@ export function ImportCenterSheet({
           Manual
         </button>
       </div>
+
+      {/* TAB: PDF DIRECT IMPORT */}
+      {activeTab === 'pdf' && (
+        <div className="stack-sm">
+          <p className="field-help" style={{ margin: 0 }}>
+            Pick scanned PYQ PDFs with several questions per page. Phyzix renders each page
+            on-device, reads every question with Gemini Vision, crops the figures, matches any
+            answer key, and saves straight to your local bank.
+          </p>
+
+          <div className="row-gap">
+            <div className="field-group" style={{ flex: 1 }}>
+              <label className="field-label" htmlFor="pdf-default-exam">
+                Default Exam
+              </label>
+              <select
+                id="pdf-default-exam"
+                className="ios-select"
+                value={defaultExam}
+                disabled={run.active}
+                onChange={(e) => setDefaultExam(e.target.value as ExamSource)}
+              >
+                <option value="JEE_MAIN">JEE Main</option>
+                <option value="JEE_ADV">JEE Advanced</option>
+                <option value="NEET">NEET</option>
+                <option value="CUSTOM">Custom</option>
+              </select>
+            </div>
+            <div className="field-group" style={{ flex: 1 }}>
+              <label className="field-label" htmlFor="pdf-chapter-override">
+                Chapter
+              </label>
+              <select
+                id="pdf-chapter-override"
+                className="ios-select"
+                value={overrideChapterId}
+                disabled={run.active}
+                onChange={(e) => setOverrideChapterId(e.target.value)}
+              >
+                <option value="">Auto-Map Chapters</option>
+                {PHYSICS_CHAPTERS.map((ch) => (
+                  <option key={ch.id} value={ch.id}>
+                    {ch.classLevel} · {ch.shortTitle}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="field-group">
+            <label className="field-label" htmlFor="pdf-page-range">
+              Pages (optional)
+            </label>
+            <input
+              id="pdf-page-range"
+              className="ios-input"
+              type="text"
+              inputMode="numeric"
+              placeholder="All pages · or e.g. 1-5, 8"
+              value={pageRange}
+              disabled={run.active}
+              onChange={(e) => setPageRange(e.target.value)}
+            />
+          </div>
+
+          <label
+            className="btn btn-primary btn-full"
+            htmlFor="pdf-file-input"
+            aria-disabled={run.active}
+          >
+            {run.active ? <Loader2 size={16} className="spin" /> : <FileText size={16} />}
+            {run.active ? 'Importing PDF…' : 'Choose PYQ PDF(s)'}
+            <input
+              id="pdf-file-input"
+              type="file"
+              accept=".pdf,application/pdf"
+              multiple
+              className="sr-only"
+              disabled={run.active}
+              onChange={handlePdfFileSelect}
+            />
+          </label>
+
+          {renderRunCard()}
+        </div>
+      )}
 
       {/* TAB 1: JSON / CSV BULK UPLOAD */}
       {activeTab === 'file' && (
@@ -505,6 +807,22 @@ export function ImportCenterSheet({
             LaTeX math, options, chapter, and figures via Gemini Vision.
           </p>
 
+          <label className="row-between" htmlFor="direct-photo-toggle" style={{ gap: 12 }}>
+            <span style={{ fontSize: 13 }}>
+              <strong>Direct Import</strong> (multiple PYQs per photo)
+              <span className="field-help" style={{ display: 'block', margin: 0 }}>
+                Off = scan one question and review the draft first.
+              </span>
+            </span>
+            <input
+              id="direct-photo-toggle"
+              type="checkbox"
+              checked={directPhoto}
+              disabled={run.active || isScanning}
+              onChange={(e) => setDirectPhoto(e.target.checked)}
+            />
+          </label>
+
           <label className="btn btn-primary btn-full" htmlFor="ocr-photo-input">
             {isScanning ? (
               <Loader2 size={16} className="spin" />
@@ -524,6 +842,8 @@ export function ImportCenterSheet({
               onChange={handleOcrFileSelect}
             />
           </label>
+
+          {directPhoto && renderRunCard()}
 
           {ocrError && <div className="status-banner error">{ocrError}</div>}
           {ocrSuccess && (

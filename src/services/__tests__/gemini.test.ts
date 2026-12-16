@@ -10,6 +10,7 @@ import {
 import { phyzixDb } from '../db';
 import {
   extractJoinedTextFromGeminiResponse,
+  extractPyqsFromPageImageWithGemini,
   generateCustomTestQuestionsWithGemini,
   generatePhysicsDiagramImageWithGemini,
   SOLVER_MAX_OUTPUT_TOKENS,
@@ -421,5 +422,101 @@ describe('Gemini service & model presets', () => {
     expect(generated[0].chapterId).toBe('laws-of-motion');
     const persisted = await phyzixDb.getQuestion(generated[0].id);
     expect(persisted).toBeDefined();
+  });
+
+  it('extracts many PYQs per page with diagram boxes, answer-key entries, 16384 tokens, and retries on 429', async () => {
+    const payload = {
+      questions: [
+        {
+          questionNumber: 7,
+          stemMarkdown: 'Find the resistor current in the wheatstone bridge circuit shown.',
+          format: 'mcq',
+          options: [
+            { key: 'A', markdown: '1 A' },
+            { key: 'B', markdown: '2 A' },
+          ],
+          correctOption: 'B',
+          answerSource: 'printed',
+          chapterId: 'not-a-real-chapter',
+          exam: 'NEET',
+          difficulty: 'easy',
+          hasDiagram: true,
+          diagramBoxes: [
+            { ymin: 10, xmin: 20, ymax: 200, xmax: 400 },
+            { ymin: 1, xmin: 2, ymax: 3, xmax: 4 },
+            { ymin: 5, xmin: 6, ymax: 7, xmax: 8 },
+          ],
+        },
+        { stemMarkdown: '   ', format: 'mcq', chapterId: 'laws-of-motion', exam: 'NEET', difficulty: 'easy', hasDiagram: false },
+        {
+          stemMarkdown: 'Only one option parsed',
+          format: 'mcq',
+          options: [{ key: 'A', markdown: 'x' }],
+          chapterId: 'laws-of-motion',
+          exam: 'NEET',
+          difficulty: 'easy',
+          hasDiagram: false,
+        },
+        {
+          questionNumber: 8,
+          stemMarkdown: 'Find the speed in m/s.',
+          format: 'numerical',
+          numericalValue: 12,
+          numericalUnit: 'm/s',
+          chapterId: 'kinematics',
+          exam: 'JEE_MAIN',
+          difficulty: 'hard',
+          hasDiagram: false,
+        },
+      ],
+      answerKeyEntries: [{ questionNumber: 9, answer: '(2)' }],
+    };
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 429,
+        text: async () => JSON.stringify({ error: { message: 'rate limited' } }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        text: async () =>
+          JSON.stringify({
+            candidates: [
+              {
+                finishReason: 'STOP',
+                content: {
+                  parts: [
+                    { text: 'thinking...', thought: true },
+                    { text: JSON.stringify(payload) },
+                  ],
+                },
+              },
+            ],
+          }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await extractPyqsFromPageImageWithGemini({
+      base64: 'AAAA',
+      mimeType: 'image/jpeg',
+      settings: { ...DEFAULT_APP_SETTINGS, geminiApiKey: 'AIza-test' },
+      defaultExam: 'NEET',
+      retryDelayMs: 1,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const body = JSON.parse((fetchMock.mock.calls[1] as unknown as [string, RequestInit])[1].body as string);
+    expect(body.generationConfig.maxOutputTokens).toBe(16384);
+    expect(body.generationConfig.responseSchema.properties.questions).toBeDefined();
+
+    expect(result.questions).toHaveLength(2);
+    expect(result.questions[0].questionNumber).toBe(7);
+    expect(result.questions[0].chapterId).toBe('current-electricity'); // invalid enum falls back via matchChapterId
+    expect(result.questions[0].correctOption).toBe('B');
+    expect(result.questions[0].diagramBoxes).toHaveLength(2);
+    expect(result.questions[1].numericalAnswer).toMatchObject({ value: 12, unit: 'm/s' });
+    expect(result.answerKeyEntries).toEqual([{ questionNumber: 9, answer: '(2)' }]);
   });
 });

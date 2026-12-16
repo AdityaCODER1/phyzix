@@ -77,6 +77,16 @@ function canvasToBlob(
       resolve(null);
       return;
     }
+    // jsdom exposes toBlob but never invokes the callback; bail out when no 2D context exists.
+    try {
+      if (!canvas.getContext('2d')) {
+        resolve(null);
+        return;
+      }
+    } catch {
+      resolve(null);
+      return;
+    }
     canvas.toBlob((blob) => resolve(blob), mimeType, quality);
   });
 }
@@ -167,5 +177,122 @@ export async function compressImageForUpload(
       width: 0,
       height: 0,
     };
+  }
+}
+
+/** Bounding box normalized to a 0–1000 grid (Gemini-style). */
+export interface NormalizedDiagramBox {
+  ymin: number;
+  xmin: number;
+  ymax: number;
+  xmax: number;
+  caption?: string;
+}
+
+export interface CroppedDiagramResult {
+  blob: Blob;
+  mimeType: string;
+  width: number;
+  height: number;
+}
+
+export interface CropDiagramOptions {
+  paddingUnits?: number;
+  maxDimension?: number;
+  maxBytes?: number;
+}
+
+const clampUnit = (n: number): number => Math.min(1000, Math.max(0, Number.isFinite(n) ? n : 0));
+
+/** Returns a sanitized box (ordered, clamped, padded) or null if degenerate. */
+export function normalizeDiagramBox(
+  box: NormalizedDiagramBox,
+  paddingUnits = 12,
+): NormalizedDiagramBox | null {
+  const y1 = clampUnit(Math.min(box.ymin, box.ymax) - paddingUnits);
+  const y2 = clampUnit(Math.max(box.ymin, box.ymax) + paddingUnits);
+  const x1 = clampUnit(Math.min(box.xmin, box.xmax) - paddingUnits);
+  const x2 = clampUnit(Math.max(box.xmin, box.xmax) + paddingUnits);
+  if (y2 - y1 < 20 || x2 - x1 < 20) return null;
+  return { ymin: y1, ymax: y2, xmin: x1, xmax: x2, caption: box.caption };
+}
+
+/**
+ * Encodes a rendered PDF page canvas as a JPEG payload suitable for Gemini Vision,
+ * stepping quality down until it fits under maxBytes.
+ */
+export async function canvasToPageJpegPayload(
+  canvas: HTMLCanvasElement,
+  maxBytes = 650 * 1024,
+): Promise<{ blob: Blob; mimeType: string; base64: string }> {
+  let quality = 0.86;
+  let blob: Blob | null = null;
+  for (let i = 0; i < 5; i += 1) {
+    blob = await canvasToBlob(canvas, 'image/jpeg', quality);
+    if (!blob || blob.size <= maxBytes) break;
+    quality -= 0.12;
+  }
+  if (!blob) {
+    // jsdom / no-canvas fallback: tiny placeholder so the pipeline stays deterministic.
+    blob = new Blob([new Uint8Array([0xff, 0xd8, 0xff, 0xd9])], { type: 'image/jpeg' });
+  }
+  return { blob, mimeType: blob.type || 'image/jpeg', base64: await blobToBase64(blob) };
+}
+
+/**
+ * Crops a figure out of a rendered page canvas using a normalized box.
+ * Returns null when Canvas is unavailable or the box is degenerate.
+ */
+export async function cropDiagramFromCanvas(
+  sourceCanvas: HTMLCanvasElement,
+  box: NormalizedDiagramBox,
+  options: CropDiagramOptions = {},
+): Promise<CroppedDiagramResult | null> {
+  const norm = normalizeDiagramBox(box, options.paddingUnits ?? 12);
+  if (!norm || typeof document === 'undefined') return null;
+
+  const sw = sourceCanvas.width;
+  const sh = sourceCanvas.height;
+  if (!sw || !sh) return null;
+
+  const sx = Math.floor((norm.xmin / 1000) * sw);
+  const sy = Math.floor((norm.ymin / 1000) * sh);
+  const cw = Math.max(1, Math.ceil(((norm.xmax - norm.xmin) / 1000) * sw));
+  const ch = Math.max(1, Math.ceil(((norm.ymax - norm.ymin) / 1000) * sh));
+
+  const maxDimension = options.maxDimension ?? 1200;
+  const maxBytes = options.maxBytes ?? 250 * 1024;
+  const scale = Math.min(1, maxDimension / Math.max(cw, ch));
+  let outW = Math.max(1, Math.round(cw * scale));
+  let outH = Math.max(1, Math.round(ch * scale));
+
+  try {
+    const out = document.createElement('canvas');
+    const ctx = out.getContext('2d');
+    if (!ctx) return null;
+
+    let quality = 0.88;
+    let best: Blob | null = null;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      out.width = outW;
+      out.height = outH;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, outW, outH);
+      ctx.drawImage(sourceCanvas, sx, sy, cw, ch, 0, 0, outW, outH);
+      const candidate = await canvasToBlob(out, 'image/jpeg', quality);
+      if (!candidate) return null;
+      best = candidate;
+      if (candidate.size <= maxBytes) break;
+      if (quality > 0.6) {
+        quality -= 0.14;
+      } else {
+        outW = Math.max(160, Math.round(outW * 0.8));
+        outH = Math.max(160, Math.round(outH * 0.8));
+      }
+    }
+    if (!best) return null;
+    return { blob: best, mimeType: best.type || 'image/jpeg', width: outW, height: outH };
+  } catch {
+    return null;
   }
 }

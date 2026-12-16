@@ -329,6 +329,13 @@ textarea:focus-visible {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
 }
 
+.segmented-control-compact .segmented-btn {
+  padding: 7px 4px;
+  gap: 4px;
+  font-size: 12px;
+  min-width: 0;
+}
+
 .segment-count {
   font-size: 11px;
   font-variant-numeric: tabular-nums;

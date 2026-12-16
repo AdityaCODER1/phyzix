@@ -1,4 +1,4 @@
-import { CHAPTER_BY_ID, PHYSICS_CHAPTERS } from '../data/physicsCatalog';
+import { CHAPTER_BY_ID, matchChapterId, PHYSICS_CHAPTERS } from '../data/physicsCatalog';
 import {
   AppSettings,
   CachedGeminiSolution,
@@ -144,9 +144,11 @@ async function callGeminiRest(
   modelId: string,
   apiKey: string,
   body: Record<string, unknown>,
+  signal?: AbortSignal,
 ): Promise<GeminiGenerateResponse> {
   const response = await fetch(buildGenerateUrl(modelId), {
     method: 'POST',
+    signal,
     headers: {
       'Content-Type': 'application/json',
       'x-goog-api-key': apiKey,
@@ -865,6 +867,223 @@ export async function extractPyqFromImageWithGemini(params: {
     difficulty: raw.difficulty || 'medium',
     hasDiagram: Boolean(raw.hasDiagram),
   };
+}
+
+export interface ExtractedPageQuestion {
+  questionNumber?: number;
+  stemMarkdown: string;
+  format: 'mcq' | 'numerical';
+  options?: Array<{ key: OptionKey; markdown: string }>;
+  correctOption?: OptionKey;
+  numericalAnswer?: { value: number; tolerance?: number; unit?: string };
+  answerSource?: 'printed' | 'ai_verified';
+  chapterId: string;
+  subtopic?: string;
+  year?: number;
+  shiftOrPaper?: string;
+  exam: ExamSource;
+  difficulty: DifficultyLevel;
+  hasDiagram: boolean;
+  diagramBoxes: Array<{ ymin: number; xmin: number; ymax: number; xmax: number; caption?: string }>;
+}
+
+export interface ExtractedPageResult {
+  questions: ExtractedPageQuestion[];
+  answerKeyEntries: Array<{ questionNumber: number; answer: string }>;
+}
+
+const MULTI_PYQ_PAGE_SCHEMA = {
+  type: 'OBJECT',
+  required: ['questions'],
+  properties: {
+    questions: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        required: ['stemMarkdown', 'format', 'chapterId', 'exam', 'difficulty', 'hasDiagram'],
+        properties: {
+          questionNumber: { type: 'INTEGER' },
+          stemMarkdown: { type: 'STRING' },
+          format: { type: 'STRING', enum: ['mcq', 'numerical'] },
+          options: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              required: ['key', 'markdown'],
+              properties: {
+                key: { type: 'STRING', enum: ['A', 'B', 'C', 'D'] },
+                markdown: { type: 'STRING' },
+              },
+            },
+          },
+          correctOption: { type: 'STRING', enum: ['A', 'B', 'C', 'D'] },
+          numericalValue: { type: 'NUMBER' },
+          numericalUnit: { type: 'STRING' },
+          answerSource: { type: 'STRING', enum: ['printed', 'ai_verified'] },
+          chapterId: { type: 'STRING', enum: PHYSICS_CHAPTERS.map((c) => c.id) },
+          subtopic: { type: 'STRING' },
+          year: { type: 'INTEGER' },
+          shiftOrPaper: { type: 'STRING' },
+          exam: { type: 'STRING', enum: ['NEET', 'JEE_MAIN', 'JEE_ADV', 'CUSTOM'] },
+          difficulty: { type: 'STRING', enum: ['easy', 'medium', 'hard'] },
+          hasDiagram: { type: 'BOOLEAN' },
+          diagramBoxes: {
+            type: 'ARRAY',
+            items: {
+              type: 'OBJECT',
+              required: ['ymin', 'xmin', 'ymax', 'xmax'],
+              properties: {
+                ymin: { type: 'NUMBER' },
+                xmin: { type: 'NUMBER' },
+                ymax: { type: 'NUMBER' },
+                xmax: { type: 'NUMBER' },
+                caption: { type: 'STRING' },
+              },
+            },
+          },
+        },
+      },
+    },
+    answerKeyEntries: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        required: ['questionNumber', 'answer'],
+        properties: {
+          questionNumber: { type: 'INTEGER' },
+          answer: { type: 'STRING' },
+        },
+      },
+    },
+  },
+};
+
+function sleepMs(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
+ * Extracts EVERY physics question on one scanned PDF page (1- or 2-column Indian PYQ layouts),
+ * with normalized (0-1000) figure bounding boxes and any printed answer-key entries.
+ */
+export async function extractPyqsFromPageImageWithGemini(params: {
+  base64: string;
+  mimeType: string;
+  settings: AppSettings;
+  defaultExam?: ExamSource;
+  signal?: AbortSignal;
+  retryDelayMs?: number;
+}): Promise<ExtractedPageResult> {
+  const apiKey = assertApiKey(params.settings);
+  const solverModel = getEffectiveSolverModel(params.settings);
+
+  const prompt = [
+    `This image is ONE scanned/printed page from a JEE/NEET Physics previous-year-question (PYQ) paper or book. It may contain MANY questions, in one or two columns.`,
+    `Extract EVERY complete physics question on the page into the JSON schema. Rules:`,
+    `- stemMarkdown: clean Markdown + LaTeX ($...$ inline, $$...$$ display). Preserve numbers, units, vectors and symbols exactly. Do NOT include the option lines (A/B/C/D or 1/2/3/4) inside the stem and do not include the question number.`,
+    `- Options labelled (1)(2)(3)(4) or (a)(b)(c)(d) map to keys A, B, C, D in order. Integer/numerical-answer questions have format "numerical" and no options.`,
+    `- questionNumber: the printed number if visible.`,
+    `- Skip questions that are cut off at the page edge; skip non-physics (chemistry/maths) questions.`,
+    `- Map chapterId to the best matching NCERT chapter ID from the enum.`,
+    `- hasDiagram = true only when a figure/circuit/graph/ray diagram is part of the question. Then list diagramBoxes: tight bounding boxes of ONLY the figure (not the text), normalized to a 0-1000 grid with origin at top-left as ymin, xmin, ymax, xmax. Use at most 2 boxes per question.`,
+    `- If a correct answer is printed next to the question or marked, set correctOption / numericalValue and answerSource "printed". If you solve it yourself with certainty, use answerSource "ai_verified". Otherwise omit the answer.`,
+    `- If the page contains an answer-key table (e.g. "1. (3)  2. (2)  3. 45"), return it in answerKeyEntries with questionNumber and the answer exactly as printed (option digit/letter or number).`,
+    `- year / shiftOrPaper / exam only when printed on the page (e.g. "JEE Main 2023 24 Jan Shift 1"). Default exam: ${params.defaultExam ?? 'JEE_MAIN'}.`,
+    `- If there are no questions on the page, return {"questions": []}.`,
+  ].join('\n');
+
+  const body = {
+    contents: [
+      {
+        role: 'user',
+        parts: [
+          { inlineData: { mimeType: params.mimeType, data: params.base64 } },
+          { text: prompt },
+        ],
+      },
+    ],
+    generationConfig: {
+      temperature: 0.1,
+      maxOutputTokens: 16384,
+      responseMimeType: 'application/json',
+      responseSchema: MULTI_PYQ_PAGE_SCHEMA,
+    },
+  };
+
+  let response: GeminiGenerateResponse | null = null;
+  const maxAttempts = 2;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      response = await callGeminiRest(solverModel, apiKey, body, params.signal);
+      break;
+    } catch (err) {
+      const retriable =
+        err instanceof GeminiApiError && (err.status === 429 || err.status === 503);
+      if (!retriable || attempt === maxAttempts) throw err;
+      await sleepMs(params.retryDelayMs ?? 1800);
+    }
+  }
+  if (!response) throw new GeminiApiError('Gemini returned no response.');
+
+  const text = extractJoinedTextFromGeminiResponse(response);
+  const raw = parseJsonPayload<{
+    questions?: Array<{
+      questionNumber?: number;
+      stemMarkdown?: string;
+      format?: 'mcq' | 'numerical';
+      options?: Array<{ key: OptionKey; markdown: string }>;
+      correctOption?: OptionKey;
+      numericalValue?: number;
+      numericalUnit?: string;
+      answerSource?: 'printed' | 'ai_verified';
+      chapterId?: string;
+      subtopic?: string;
+      year?: number;
+      shiftOrPaper?: string;
+      exam?: ExamSource;
+      difficulty?: DifficultyLevel;
+      hasDiagram?: boolean;
+      diagramBoxes?: Array<{ ymin: number; xmin: number; ymax: number; xmax: number; caption?: string }>;
+    }>;
+    answerKeyEntries?: Array<{ questionNumber: number; answer: string }>;
+  }>(text);
+
+  const questions: ExtractedPageQuestion[] = [];
+  for (const q of raw.questions ?? []) {
+    const stem = q.stemMarkdown?.trim();
+    if (!stem) continue;
+    const format = q.format === 'numerical' ? 'numerical' : 'mcq';
+    const options =
+      format === 'mcq'
+        ? (q.options ?? []).filter((o) => o && o.key && o.markdown?.trim())
+        : undefined;
+    if (format === 'mcq' && (!options || options.length < 2)) continue;
+    questions.push({
+      questionNumber: typeof q.questionNumber === 'number' ? q.questionNumber : undefined,
+      stemMarkdown: stem,
+      format,
+      options,
+      correctOption: format === 'mcq' ? q.correctOption : undefined,
+      numericalAnswer:
+        format === 'numerical' && typeof q.numericalValue === 'number'
+          ? { value: q.numericalValue, tolerance: 0.05, unit: q.numericalUnit || undefined }
+          : undefined,
+      answerSource: q.answerSource,
+      chapterId: q.chapterId && CHAPTER_BY_ID[q.chapterId] ? q.chapterId : matchChapterId(q.chapterId, stem),
+      subtopic: q.subtopic || undefined,
+      year: typeof q.year === 'number' && q.year >= 1980 && q.year <= 2035 ? q.year : undefined,
+      shiftOrPaper: q.shiftOrPaper || undefined,
+      exam: q.exam || params.defaultExam || 'JEE_MAIN',
+      difficulty: q.difficulty || 'medium',
+      hasDiagram: Boolean(q.hasDiagram),
+      diagramBoxes: (q.diagramBoxes ?? []).slice(0, 2),
+    });
+  }
+
+  const answerKeyEntries = (raw.answerKeyEntries ?? []).filter(
+    (e) => e && typeof e.questionNumber === 'number' && typeof e.answer === 'string',
+  );
+  return { questions, answerKeyEntries };
 }
 
 export interface GenerateCustomTestParams {

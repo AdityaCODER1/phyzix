@@ -39,4 +39,20 @@ See [docs/DATA_SOURCING.md](./docs/DATA_SOURCING.md) for instructions on running
 npm run sync:neet
 ```
 
-and uploading bulk JEE Main / Advanced JSON or CSV files directly inside the app's **Library → Import Center**.
+uploading bulk JEE Main / Advanced JSON or CSV files, and **importing scanned PYQ PDFs (many questions per page) directly** inside the app's **Library → Import Center**.
+
+## 4. Import Scanned PYQ PDFs Directly (multiple questions per page)
+
+1. Save your Gemini API key in **Library → Gemini API Settings** (Phyzix prompts you if it's missing).
+2. Open **Import Center → PDF** (the default tab), choose the default **Exam**, optionally pin a **Chapter** (otherwise each question is auto-mapped to its NCERT chapter) and an optional **page range** such as `1-5, 8`.
+3. Tap **Choose PYQ PDF(s)** and pick one or more PDFs — scans or photos-in-PDF with several questions per page (1- or 2-column layouts) work.
+4. Phyzix renders each page on-device (~1850 px), sends it to Gemini Vision, and **streams every question straight into your local bank** page by page:
+   - LaTeX stems, options (`(1)–(4)` → A–D) or numerical answers, chapter/subtopic, year/shift when printed.
+   - **Figures are cropped per question** (≤ 1200 px, ≤ 250 KB JPEG) and stored in IndexedDB.
+   - **Answer keys** printed on the page or in a trailing key table are matched to questions by number.
+   - Duplicates (same stem fingerprint as your bank or an earlier page) are skipped.
+5. **Stop** at any time — everything imported so far is kept.
+
+The **Photo** tab has the same *Direct Import* mode (on by default) for single screenshots that contain several PYQs; switch it off to review one scanned question as a draft first.
+
+> pdf.js and its worker are loaded lazily only when you import a PDF, and cached by the service worker for offline re-use.
